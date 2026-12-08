@@ -79,14 +79,14 @@ def draw_panel(ax, tr, u, geo, method, params, ucrit=8.0):
         c = np.array([o["lambdabar"], o["phibar"]])
         for name, col in (("major", BLUE), ("minor", AQUA)):
             la, lo = o["axes"][name]
-            ax.plot(lo, la, color=col, lw=2, solid_capstyle="round", **tr)
+            ax.plot(lo, la, color=col, lw=3.5, solid_capstyle="round", **tr)  # wide: the length line runs on top
         ax.plot(*c, "o", ms=6, color=INK, mec=SURFACE, mew=1.2, zorder=6, **tr)
         # length line and end points
         if method == "legacy" and "centroid" in g:
             ax.plot(g["centroid"][1], g["centroid"][0], "x", ms=6, mew=1.6, color=ORANGE, zorder=6, **tr)
         if "ends_true" in g:
             (la, lo), (lau, lou) = g["ends_true"], g["ends_used"]
-            ax.plot(lo, la, color=ORANGE, lw=1.6, **tr)
+            ax.plot(lo, la, color=ORANGE, lw=1.3, zorder=5, **tr)
             if method == "legacy":
                 if "line" in g:
                     lla, llo = g["line"]
@@ -136,8 +136,8 @@ def plot_day(u, lat, lon, area, title, out, note="", coast=True):
               plt.Line2D([], [], color=INK, lw=1, ls=(0, (3, 2)), label="rejected object"),
               plt.Line2D([], [], color=INK2, lw=0.8, label="U* = 8 m/s"),
               plt.Line2D([], [], marker="o", color=INK, lw=0, label="centre of mass ($\\bar\\lambda, \\bar\\phi$)"),
-              plt.Line2D([], [], color=BLUE, lw=2, label="major axis (±½ length)"),
-              plt.Line2D([], [], color=AQUA, lw=2, label="minor axis (±½ length)"),
+              plt.Line2D([], [], color=BLUE, lw=3.5, label="major axis (±½ length)"),
+              plt.Line2D([], [], color=AQUA, lw=3.5, label="minor axis (±½ length)"),
               plt.Line2D([], [], color=INK2, lw=0.8, ls=":", label="published: polygon the line is tested against"),
               plt.Line2D([], [], marker="x", color=ORANGE, lw=0, label="published: unweighted pixel centroid"),
               plt.Line2D([], [], marker="o", mfc=SURFACE, mec=ORANGE, lw=0, label="published: where the line leaves the outline"),
