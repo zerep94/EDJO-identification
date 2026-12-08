@@ -150,3 +150,23 @@ def test_object_geometry_consistent_with_find_edjos(method):
             if ends is not None:
                 (la0, la1), (lo0, lo1) = ends
                 assert edjo.grid.geodesic_km(la0, lo0, la1, lo1) == pytest.approx(r["length_km"], rel=1e-12)
+
+
+def test_cli_published_and_default(tmp_path):
+    from conftest import random_winds
+
+    from edjo.cli import main
+
+    lat, lon = make_grid(2.0)
+    w = random_winds(30, lat, lon, seed=4)
+    t = np.arange("2003-01-01", "2003-01-31", dtype="datetime64[D]")
+    xr.Dataset({"u": (("time", "lat", "lon"), w)}, coords={"time": t, "lat": lat, "lon": lon}).to_netcdf(tmp_path / "u.nc")
+    for flags, params in (([], edjo.EDJOParams()), (["--published"], edjo.EDJOParams.published()),
+                          (["--zonal-inclusive"], edjo.EDJOParams())):
+        out = tmp_path / f"o{len(flags)}{''.join(flags)}.nc"
+        assert main([str(tmp_path / "u.nc"), "-o", str(out), *flags]) == 0
+        with xr.open_dataset(out) as got:
+            want = edjo.find_edjos(w, lat, lon, params=params)
+            np.testing.assert_array_equal(got.n_objects.values, want.n_objects)
+            np.testing.assert_array_equal(got.largest_alpha.values, want.largest.alpha.values)
+            assert got.attrs["param_length_method"] == params.length_method

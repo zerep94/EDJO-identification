@@ -71,13 +71,39 @@ def test_daily_mean_threshold_is_per_day(grid2):
     assert u[0] != u[1]
 
 
-def test_zonal_inclusive():
+def test_zonal_threshold_inclusive_by_default():
     lat, lon = make_grid(2.0)
     f = np.full((len(lat), len(lon)), -1.0)
     f[14:17, 5:16] = 15.0  # 11 columns -> exactly 20 degrees
-    strict = edjo.find_edjos(f, lat, lon, min_length_km=0).n_objects[0]
-    incl = edjo.find_edjos(f, lat, lon, min_length_km=0, zonal_inclusive=True).n_objects[0]
-    assert (strict, incl) == (0, 1)
+    paper = edjo.find_edjos(f, lat, lon, min_length_km=0).n_objects[0]
+    strict = edjo.find_edjos(f, lat, lon, min_length_km=0, inclusive_thresholds=False).n_objects[0]
+    published = edjo.find_edjos(f, lat, lon, params=edjo.EDJOParams.published(min_length_km=0)).n_objects[0]
+    assert (paper, strict, published) == (1, 0, 0)
+
+
+@pytest.mark.parametrize("method", ["geodesic", "legacy"])
+def test_length_threshold_inclusive_by_default(method):
+    """An object exactly L* long is kept with the default (>=) and rejected with the published strict test."""
+    lat, lon = make_grid(2.0)
+    f = jet(lat, lon, L=8, W=5)
+    kw = dict(length_method=method, min_zonal_extent_deg=0)
+    L = edjo.find_edjos(f, lat, lon, min_length_km=0, **kw).objects[0][0]["length_km"]
+    keep = edjo.find_edjos(f, lat, lon, min_length_km=L, **kw).n_objects[0]
+    drop = edjo.find_edjos(f, lat, lon, min_length_km=L, inclusive_thresholds=False, **kw).n_objects[0]
+    assert (keep, drop) == (1, 0)
+
+
+def test_zonal_inclusive_deprecated_alias():
+    with pytest.warns(DeprecationWarning):
+        p = edjo.EDJOParams(zonal_inclusive=False)
+    assert p.inclusive_thresholds is False and p.zonal_inclusive is None
+
+
+def test_defaults_and_published_preset():
+    d, p = edjo.EDJOParams(), edjo.EDJOParams.published()
+    assert (d.inclusive_thresholds, d.length_method, d.physical_metric) == (True, "geodesic", True)
+    assert (p.inclusive_thresholds, p.length_method, p.physical_metric) == (False, "legacy", False)
+    assert edjo.EDJOParams.published(ucrit=10).ucrit == 10
 
 
 @pytest.mark.parametrize("lat_c", [45, 65])
@@ -90,7 +116,8 @@ def test_physical_metric_recovers_true_tilt(lat_c):
     f = 20 * np.exp(-((u / 14) ** 2) - (v / 3.5) ** 2) - 1
     kw = dict(min_length_km=0, min_zonal_extent_deg=0)
     phys = edjo.find_edjos(f, lat, lon, physical_metric=True, **kw).largest.alpha[0]
-    ang = edjo.find_edjos(f, lat, lon, **kw).largest.alpha[0]
+    ang = edjo.find_edjos(f, lat, lon, physical_metric=False, **kw).largest.alpha[0]
+    assert edjo.find_edjos(f, lat, lon, **kw).largest.alpha[0] == phys  # on by default
     assert abs(phys - 20) < 1
     assert abs(ang - np.degrees(np.arctan(np.tan(t) * c))) < 1
 

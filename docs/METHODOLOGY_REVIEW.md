@@ -14,8 +14,9 @@ small (about 1% of length-check decisions). The largest *methodological* caveat 
 in map (angular) coordinates, which shrinks the apparent tilt of high-latitude jets. That is a defensible definition
 but it should be stated, because it creates a latitude dependence in α that is geometric rather than physical.
 
-The package reproduces the published code exactly by default and exposes every correction as an opt-in switch, so
-published numbers stay reproducible.
+The package's defaults apply the corrections C3, C5 and M1 (the method as the paper describes it, with distances on
+the sphere). `EDJOParams.published()` turns them off and reproduces the published code exactly, so published numbers
+stay reproducible.
 
 ## Summary
 
@@ -26,11 +27,11 @@ published numbers stay reproducible.
 | R3 | No-object days stored as `0`, not missing | Depends on analysis | **High** if averaged | NaN in new outputs |
 | C1 | `ucrit="daily mean"` frozen at the first day's value | None (not used) | **High** | Fixed |
 | C2 | Zonal extent wrong for domains crossing 0° longitude | None | **High** | Fixed |
-| C3 | Length check differs from the paper's description | Low (≈1% of decisions at 2°) | Low–medium | `length_method="geodesic"` |
+| C3 | Length check differs from the paper's description | Low (≈1% of decisions at 2°) | Low–medium | `length_method="geodesic"` (default) |
 | C4 | Length check depends on latitude ordering of the input | None (ERA5) | Low–medium (CMIP) | Fixed (input re-ordered) |
-| C5 | Zonal-extent test is strict (`>`), paper says `≥` | Low (+3% objects at 2°) | Low | `zonal_inclusive=True` |
+| C5 | Length and zonal-extent tests are strict (`>`), paper says `≥` | Low (+3% objects at 2°) | Low | `inclusive_thresholds=True` (default) |
 | C6 | Degenerate-tilt branch returns radians | Negligible | Negligible | Fixed (NaN) |
-| M1 | Tilt and axis lengths measured in map coordinates | Medium (interpretation) | Medium | `physical_metric=True` |
+| M1 | Tilt and axis lengths measured in map coordinates | Medium (interpretation) | Medium | `physical_metric=True` (default) |
 | M2 | Objects truncated at the domain edge | Medium | Medium | `touches_boundary` flag |
 | M3 | Thresholds tied to domain and grid | Low | Medium | `min_length_km="auto"`; regrid advice |
 | M4 | Filter details | Negligible | Low | Documented |
@@ -102,7 +103,7 @@ ordering; with `length_method="geodesic"`, Northern and mirrored Southern Hemisp
 **C5 — strict zonal threshold.** `if zonal_length() <= 20: reject` keeps only objects wider than 20°, whereas the
 paper states `L_λ ≥ L*_λ`. Because extents on a 2° grid are multiples of 2°, objects spanning exactly 11 columns are
 lost: 3.3% more objects and 3% more days with an object when the test is inclusive. (The length test `L > L*` versus
-`≥` makes no practical difference because L is continuous.) `zonal_inclusive=True` follows the paper.
+`≥` makes no practical difference because L is continuous.) `inclusive_thresholds=True` (the default) follows the paper.
 
 **C6 — isotropic objects.** `alpha()` returns `±π/4` (radians) when the two second moments are equal, while the
 normal path returns degrees. This needs an exactly isotropic object, so it is practically harmless; the package returns NaN.

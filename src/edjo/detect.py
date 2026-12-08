@@ -221,7 +221,7 @@ def detect_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
     cands = []
     for j, sl in enumerate(ndimage.find_objects(lab)):
         zonal = float(lon[sl[1].stop - 1] - lon[sl[1].start])
-        if zonal < p.min_zonal_extent_deg or (zonal == p.min_zonal_extent_deg and not p.zonal_inclusive):
+        if not _zonal_ok(zonal, p):
             continue
         m = lab[sl] == (j + 1)
         vmax = float(F[sl][m].max())
@@ -239,7 +239,7 @@ def detect_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
             length = _legacy_length(rows, cols, m, r0, c0, ctx)
         else:
             length = _geodesic_length(m, r0, c0, mom, ctx)
-        if not length > ctx.min_length:
+        if not _length_ok(length, ctx):
             continue
         k = int(np.argmax(F[rows, cols]))
         mom.update(
@@ -256,7 +256,33 @@ def detect_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
 
 
 def _zonal_ok(zonal, p) -> bool:
-    return zonal > p.min_zonal_extent_deg or (zonal == p.min_zonal_extent_deg and p.zonal_inclusive)
+    """L_lambda >= L*_lambda (paper) or > (published code). The extent is a difference of grid longitudes, so allow
+    for round-off: e.g. on a 0.1-degree grid 20 degrees can come out as 19.999999999999996."""
+    if p.inclusive_thresholds:
+        return zonal >= p.min_zonal_extent_deg - 1e-9
+    return zonal > p.min_zonal_extent_deg
+
+
+def _axis_ends(mom, p) -> dict:
+    """End points (lat, lon) of the major and minor axes, centred on the centre of mass and as long as the reported
+    axis lengths. The moments measure distance as R * angle, with east-west distances also scaled by cos(latitude)
+    when ``physical_metric`` is set, so the conversion back to degrees undoes exactly that."""
+    a = np.radians(mom["alpha"]) if np.isfinite(mom["alpha"]) else 0.0
+    km_per_deg = R * np.pi / 180 / 1e3
+    sx = np.cos(np.radians(mom["phibar"])) if p.physical_metric else 1.0
+    out = {}
+    for name, (dx, dy), km in (("major", (np.cos(a), np.sin(a)), mom["major_axis_length"]),
+                               ("minor", (-np.sin(a), np.cos(a)), mom["minor_axis_length"])):
+        h = 0.5 * km / km_per_deg
+        dlon, dlat = h * dx / sx, h * dy
+        out[name] = (np.array([mom["phibar"] - dlat, mom["phibar"] + dlat]),
+                     np.array([mom["lambdabar"] - dlon, mom["lambdabar"] + dlon]))
+        out[f"{name}_km"] = km
+    return out
+
+
+def _length_ok(length, ctx) -> bool:
+    return length >= ctx.min_length if ctx.params.inclusive_thresholds else length > ctx.min_length
 
 
 def describe_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
@@ -286,10 +312,8 @@ def describe_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
         zonal = float(ctx.lon[sl[1].stop - 1] - ctx.lon[c0])
         full = np.zeros(F.shape, bool)
         full[rows, cols] = True
-        a = np.radians(mom["alpha"]) if np.isfinite(mom["alpha"]) else 0.0
-        obj = dict(mom, mask=full, vmax=vmax, ucrit=ucrit, zonal_extent_deg=zonal,
-                   axes=dict(major_dir=(np.cos(a), np.sin(a)), minor_dir=(-np.sin(a), np.cos(a)),
-                             major_km=mom["major_axis_length"], minor_km=mom["minor_axis_length"]))
+        obj = dict(mom, mask=full, vmax=vmax, ucrit=ucrit, zonal_extent_deg=zonal, zonal_ok=_zonal_ok(zonal, p),
+                   axes=_axis_ends(mom, p))
         for method in ("legacy", "geodesic"):
             g = {}
             if method == "legacy":
@@ -297,7 +321,7 @@ def describe_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
             else:
                 length = _geodesic_length(m, r0, c0, mom, ctx, geom=g)
             obj[method] = dict(length_km=float(length), geometry=g,
-                               accepted=bool(_zonal_ok(zonal, p) and length > ctx.min_length))
+                               accepted=bool(_zonal_ok(zonal, p) and _length_ok(length, ctx)))
         out.append(obj)
     out.sort(key=lambda o: -o["vmax"])
     return out

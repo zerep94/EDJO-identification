@@ -1,8 +1,12 @@
-"""Maps of individual EDJOs, comparing the published (legacy) length method with the geodesic (paper-text) method.
+"""Maps of individual EDJOs, comparing the published code with the package's default method.
+
+Left: ``EDJOParams.published()`` - the published code (pixel-based length, moments on the lat/lon map, strict
+thresholds). Right: ``EDJOParams()`` - the paper's method with distances on the sphere (length along the moment major
+axis through the wind-weighted centre, east-west distances scaled by cos(latitude), L >= L* and Llambda >= Llambda*).
 
 For each day: filtered U850, the 8 m/s contour, every candidate object's outline (solid = accepted, dashed =
 rejected), the wind-weighted centre of mass, the major and minor axes from the moments, and the line and end points
-each method measures the length between.
+the length is measured between.
 
 Usage::
 
@@ -30,8 +34,10 @@ except ImportError:  # maps without coastlines
 
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, INK2, SURFACE = "#191919", "#666666", "#ffffff"
-ZONAL_INCLUSIVE = edjo.EDJOParams().zonal_inclusive
-KM_PER_DEG = edjo.constants.EARTH_RADIUS_M * np.pi / 180 / 1e3  # 1 degree in the moments' (angular) metric
+PANELS = [  # (key, parameters, length method whose geometry is drawn, title)
+    ("published", edjo.EDJOParams.published(), "legacy", "Published code: EDJOParams.published()"),
+    ("new", edjo.EDJOParams(), "geodesic", "New default: EDJOParams() (geodesic length, cos φ metric, ≥ tests)"),
+]
 plt.rcParams.update({"font.size": 8.5, "axes.titlesize": 9.5, "text.color": INK, "savefig.dpi": 200,
                      "savefig.bbox": "tight", "figure.facecolor": SURFACE})
 
@@ -50,7 +56,7 @@ def new_axes(fig, spec, coast=True):
     return ax, {"transform": ccrs.PlateCarree()}
 
 
-def draw_panel(ax, tr, u, geo, method, ucrit=8.0):
+def draw_panel(ax, tr, u, geo, method, params, ucrit=8.0):
     lat, lon = geo["lat"], geo["lon"]
     vmax = max(30.0, float(np.nanmax(u)))
     cf = ax.contourf(lon, lat, u, levels=np.arange(0, vmax + 2, 2), cmap="Greys", extend="min", **tr)
@@ -63,7 +69,7 @@ def draw_panel(ax, tr, u, geo, method, ucrit=8.0):
         # outline: the cells of the object, at cell edges (same for both methods; legacy contours run through cells)
         ax.contour(lon, lat, o["mask"].astype(float), levels=[0.5], colors=style["color"], linewidths=style["lw"],
                    linestyles=[style["ls"]], **tr)
-        if o["zonal_extent_deg"] < 20 or (o["zonal_extent_deg"] == 20 and not ZONAL_INCLUSIVE):
+        if not o["zonal_ok"]:
             small.append(k + 1)
             continue
         if method == "legacy" and "outline" in g:
@@ -71,10 +77,9 @@ def draw_panel(ax, tr, u, geo, method, ucrit=8.0):
             ax.plot(lo, la, color=INK2, lw=0.6, ls=":", **tr)  # the polygon the published code tests against
         # moment axes through the wind-weighted centre of mass
         c = np.array([o["lambdabar"], o["phibar"]])
-        for d, km, col in ((o["axes"]["major_dir"], o["axes"]["major_km"], BLUE),
-                           (o["axes"]["minor_dir"], o["axes"]["minor_km"], AQUA)):
-            h = 0.5 * km / KM_PER_DEG * np.asarray(d)
-            ax.plot([c[0] - h[0], c[0] + h[0]], [c[1] - h[1], c[1] + h[1]], color=col, lw=2, solid_capstyle="round", **tr)
+        for name, col in (("major", BLUE), ("minor", AQUA)):
+            la, lo = o["axes"][name]
+            ax.plot(lo, la, color=col, lw=2, solid_capstyle="round", **tr)
         ax.plot(*c, "o", ms=6, color=INK, mec=SURFACE, mew=1.2, zorder=6, **tr)
         # length line and end points
         if method == "legacy" and "centroid" in g:
@@ -102,22 +107,23 @@ def draw_panel(ax, tr, u, geo, method, ucrit=8.0):
         ax.text(c[0], c[1] + 1.2, f"#{k + 1}", fontsize=8, ha="center", color=INK, zorder=9,
                 bbox=dict(facecolor=SURFACE, edgecolor="none", alpha=0.7, pad=0.5), **tr)
     if small:
-        lines.append(f"○ + {len(small)} small component(s) with Lλ ≤ 20°: rejected before the length test")
+        op = "<" if params.inclusive_thresholds else "≤"
+        lines.append(f"○ + {len(small)} small component(s) with Lλ {op} 20°: rejected before the length test")
     return cf, lines
 
 
 def plot_day(u, lat, lon, area, title, out, note="", coast=True):
-    geo = edjo.object_geometry(u, lat, lon, area=area)
+    geos = {key: edjo.object_geometry(u, lat, lon, area=area, params=prm) for key, prm, _, _ in PANELS}
+    geo = geos["new"]
     lat_c, lon_c = geo["lat"], geo["lon"]
     order_lat, order_lon = np.argsort(-np.asarray(lat)), np.argsort(((np.asarray(lon) + 180) % 360) - 180)
     u_can = np.asarray(u)[order_lat][:, order_lon]
     fig = plt.figure(figsize=(13, 6.0))
     gs = fig.add_gridspec(2, 2, height_ratios=[1, 0.11], hspace=0.13, wspace=0.08)
     texts = []
-    for j, (method, name) in enumerate([("legacy", "Published code (length_method='legacy')"),
-                                        ("geodesic", "Paper text (length_method='geodesic')")]):
+    for j, (key, prm, method, name) in enumerate(PANELS):
         ax, tr = new_axes(fig, gs[0, j], coast)
-        cf, lines = draw_panel(ax, tr, u_can, dict(geo, lat=lat_c, lon=lon_c), method)
+        cf, lines = draw_panel(ax, tr, u_can, dict(geos[key], lat=lat_c, lon=lon_c), method, prm)
         ax.set_title(name, loc="left")
         texts.append(lines)
     for j, lines in enumerate(texts):
@@ -132,14 +138,15 @@ def plot_day(u, lat, lon, area, title, out, note="", coast=True):
               plt.Line2D([], [], marker="o", color=INK, lw=0, label="centre of mass ($\\bar\\lambda, \\bar\\phi$)"),
               plt.Line2D([], [], color=BLUE, lw=2, label="major axis (±½ length)"),
               plt.Line2D([], [], color=AQUA, lw=2, label="minor axis (±½ length)"),
-              plt.Line2D([], [], color=INK2, lw=0.8, ls=":", label="legacy: polygon the line is tested against"),
-              plt.Line2D([], [], marker="x", color=ORANGE, lw=0, label="legacy: unweighted pixel centroid"),
-              plt.Line2D([], [], marker="o", mfc=SURFACE, mec=ORANGE, lw=0, label="legacy: where the line leaves the outline"),
-              plt.Line2D([], [], marker="s", color=ORANGE, lw=0, label="legacy: points measured (after pixel conversion)"),
+              plt.Line2D([], [], color=INK2, lw=0.8, ls=":", label="published: polygon the line is tested against"),
+              plt.Line2D([], [], marker="x", color=ORANGE, lw=0, label="published: unweighted pixel centroid"),
+              plt.Line2D([], [], marker="o", mfc=SURFACE, mec=ORANGE, lw=0, label="published: where the line leaves the outline"),
+              plt.Line2D([], [], marker="s", color=ORANGE, lw=0, label="published: points measured (after pixel conversion)"),
               plt.Line2D([], [], color=ORANGE, lw=1.6, marker="o", label="length line and end points")]
     fig.legend(handles=legend, loc="lower center", ncol=4, frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0.0))
     fig.suptitle(title + (f"\n{note}" if note else ""), x=0.01, ha="left", fontsize=10.5, y=0.99)
-    fig.text(0.01, 0.915 if note else 0.94, f"L* = {geo['min_length_km']:.0f} km, Lλ* = 20°, U* = 8 m/s",
+    fig.text(0.01, 0.915 if note else 0.94, f"L* = {geo['min_length_km']:.0f} km, Lλ* = 20°, U* = 8 m/s. "
+             "Left: L > L*, Lλ > Lλ*. Right: L ≥ L*, Lλ ≥ Lλ*.",
              fontsize=8, color=INK2)
     fig.savefig(out)
     plt.close(fig)
@@ -149,14 +156,15 @@ def pick_days(u, lat, lon, area, times):
     """Scan every day and pick ones that illustrate the methods."""
     rows = []
     for t in range(len(u)):
-        geo = edjo.object_geometry(u[t], lat, lon, area=area)
-        acc_l = [o for o in geo["objects"] if o["legacy"]["accepted"]]
-        acc_g = [o for o in geo["objects"] if o["geodesic"]["accepted"]]
+        g = {key: edjo.object_geometry(u[t], lat, lon, area=area, params=prm)["objects"] for key, prm, _, _ in PANELS}
+        acc_l = [o for o in g["published"] if o["legacy"]["accepted"]]
+        acc_g = [o for o in g["new"] if o["geodesic"]["accepted"]]
         big = max(acc_l, key=lambda o: o["umass"], default=None)
         rows.append(dict(t=t, time=times[t], n_legacy=len(acc_l), n_geodesic=len(acc_g),
                          alpha=big["alpha"] if big else np.nan,
-                         dlen=max((abs(o["legacy"]["length_km"] - o["geodesic"]["length_km"]) for o in geo["objects"]
-                                   if o["zonal_extent_deg"] > 20), default=0.0)))
+                         dlen=max((abs(a["legacy"]["length_km"] - b["geodesic"]["length_km"])  # same components
+                                   for a, b in zip(g["published"], g["new"], strict=True) if a["zonal_ok"]),
+                                  default=0.0)))
     df = pd.DataFrame(rows)
     picks = {}
     one = df[(df.n_legacy == 1) & (df.n_geodesic == 1)]
@@ -166,14 +174,14 @@ def pick_days(u, lat, lon, area, times):
         picks["split jet (two EDJOs)"] = int(two.iloc[len(two) // 2].t)
     picks["strong SW-NE tilt"] = int(df.loc[df.alpha.idxmax()].t)
     picks["negative (NW-SE) tilt"] = int(df.loc[df.alpha.idxmin()].t)
-    picks["largest legacy vs geodesic length difference"] = int(df.loc[df.dlen.idxmax()].t)
+    picks["largest length difference, published vs new"] = int(df.loc[df.dlen.idxmax()].t)
     differ = df[df.n_legacy != df.n_geodesic]
     if len(differ):
-        picks["methods disagree on the number of EDJOs"] = int(differ.iloc[0].t)
+        picks["published and new disagree on the number of EDJOs"] = int(differ.iloc[0].t)
         if len(differ) > 1:
-            picks["methods disagree (another day)"] = int(differ.iloc[len(differ) // 2].t)
-    print(f"scanned {len(df)} days: methods disagree on {len(differ)} days "
-          f"(legacy {df.n_legacy.sum()} objects, geodesic {df.n_geodesic.sum()})")
+            picks["published and new disagree (another day)"] = int(differ.iloc[len(differ) // 2].t)
+    print(f"scanned {len(df)} days: published and new disagree on {len(differ)} days "
+          f"(published {df.n_legacy.sum()} objects, new {df.n_geodesic.sum()})")
     return picks, df
 
 

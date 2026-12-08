@@ -135,7 +135,7 @@ class EDJOResults:
             units, name = FIELD_ATTRS[f]
             ds[f"largest_{f}"] = ("time", lg[:, i], {"units": units, "long_name": name + " (largest-mass object)"})
         p = asdict(self.params)
-        ds.attrs.update({f"param_{k}": str(v) for k, v in p.items()})
+        ds.attrs.update({f"param_{k}": str(v) for k, v in p.items() if v is not None})
         ds.attrs["min_length_km_used"] = self.min_length_km
         ds.attrs["references"] = "Perez et al. (2024), Weather Clim. Dynam., 5, 1061-1078, doi:10.5194/wcd-5-1061-2024"
         from . import __version__

@@ -8,7 +8,7 @@ step=float(sys.argv[1]); n=int(sys.argv[2]); kw=eval(sys.argv[3]) if len(sys.arg
 seed=int(sys.argv[4]) if len(sys.argv)>4 else 7
 lat,lon=make_grid(step); area=grid_area(lat,lon); w=make_winds(n,lat,lon,seed=seed)
 t=time.time(); ref,_=run_original(w,lat,lon,area,ucrit=kw.get('ucrit',8),min_length=kw.get('min_length',1661),min_zonal=kw.get('min_zonal',20)); t_ref=time.time()-t
-ctx=GridContext(lat,lon,area,EDJOParams(ucrit=kw.get('ucrit',8),min_length_km=kw.get('min_length',1661),min_zonal_extent_deg=kw.get('min_zonal',20)))
+ctx=GridContext(lat,lon,area,EDJOParams.published(ucrit=kw.get('ucrit',8),min_length_km=kw.get('min_length',1661),min_zonal_extent_deg=kw.get('min_zonal',20)))
 t=time.time(); new=[detect_day(w[i],ctx) for i in range(n)]; t_new=time.time()-t
 km={'major':'major_axis_length','minor':'minor_axis_length'}
 mis=0; maxrel=0; tot=0

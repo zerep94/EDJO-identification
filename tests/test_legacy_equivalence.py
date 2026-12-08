@@ -44,8 +44,8 @@ def test_matches_legacy(step, n, kw, seed):
     area = grid_area(lat, lon)
     w = make_winds(n, lat, lon, seed=seed)
     ref, _ = run_original(w, lat, lon, area, **kw)
-    new = edjo.find_edjos(w, lat, lon, area=area, ucrit=kw.get("ucrit", 8), min_length_km=kw.get("min_length", 1661),
-                          min_zonal_extent_deg=kw.get("min_zonal", 20))
+    new = edjo.find_edjos(w, lat, lon, area=area, params=edjo.EDJOParams.published(
+        ucrit=kw.get("ucrit", 8), min_length_km=kw.get("min_length", 1661), min_zonal_extent_deg=kw.get("min_zonal", 20)))
     assert [len(r) for r in ref] == new.n_objects.tolist()
     for objs_ref, objs_new in zip(ref, new.objects, strict=True):
         for a, b in zip(objs_ref, objs_new, strict=True):

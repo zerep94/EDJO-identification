@@ -25,9 +25,10 @@ def main():
 
     res.to_netcdf("edjo_era5.nc")
 
-    # Sensitivity to the corrections discussed in docs/METHODOLOGY_REVIEW.md
-    alt = edjo.find_edjos(u, lowpass_filter=True, n_jobs=-1, length_method="geodesic", zonal_inclusive=True)
-    print("objects, published vs corrected:", res.n_objects.sum(), alt.n_objects.sum())
+    # The defaults follow the paper's method with distances on the sphere; EDJOParams.published() reproduces the
+    # published code exactly (see docs/METHODOLOGY_REVIEW.md for the differences).
+    pub = edjo.find_edjos(u, lowpass_filter=True, n_jobs=-1, params=edjo.EDJOParams.published())
+    print("objects, default vs published code:", res.n_objects.sum(), pub.n_objects.sum())
 
 
 if __name__ == "__main__":

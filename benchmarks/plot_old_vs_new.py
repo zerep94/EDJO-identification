@@ -73,7 +73,7 @@ def run_synthetic():
         ref, _ = run_original(w, lat, lon, area)
         t_old = (time.perf_counter() - t) / n * 1e3
         t = time.perf_counter()
-        new = edjo.find_edjos(w, lat, lon, area=area)
+        new = edjo.find_edjos(w, lat, lon, area=area, params=edjo.EDJOParams.published())
         t_new = (time.perf_counter() - t) / n * 1e3
         timing.append(dict(step=step, old=t_old, new=t_new))
         counts.append(dict(step=step, days=n, same=sum(len(a) == len(b) for a, b in zip(ref, new.objects))))
@@ -170,13 +170,15 @@ def run_era5(u_path, alt_path, area_path):
     kw = dict(lat_bounds=(15, 75), lon_bounds=(-60, 0))
     area = edjo.open_wind(area_path, **kw) if area_path else None
     u = edjo.open_wind(u_path, level=850, **kw).load()
-    runs = {"new": edjo.find_edjos(u, area=area, lowpass_filter=True)}
-    runs["new, computed area"] = edjo.find_edjos(u, lowpass_filter=True)
-    runs["geodesic length"] = edjo.find_edjos(u, area=area, lowpass_filter=True, length_method="geodesic")
-    runs["zonal ≥ (paper text)"] = edjo.find_edjos(u, area=area, lowpass_filter=True, zonal_inclusive=True)
-    runs["physical metric"] = edjo.find_edjos(u, area=area, lowpass_filter=True, physical_metric=True)
+    pub = edjo.EDJOParams.published()
+    runs = {"new": edjo.find_edjos(u, area=area, lowpass_filter=True, params=pub)}
+    runs["new, computed area"] = edjo.find_edjos(u, lowpass_filter=True, params=pub)
+    runs["geodesic length"] = edjo.find_edjos(u, area=area, lowpass_filter=True, params=pub, length_method="geodesic")
+    runs["zonal ≥ (paper text)"] = edjo.find_edjos(u, area=area, lowpass_filter=True, params=pub, inclusive_thresholds=True)
+    runs["physical metric"] = edjo.find_edjos(u, area=area, lowpass_filter=True, params=pub, physical_metric=True)
     if alt_path:
-        runs["new, U850.nc input"] = edjo.find_edjos(edjo.open_wind(alt_path, **kw).load(), area=area, lowpass_filter=True)
+        runs["new, U850.nc input"] = edjo.find_edjos(edjo.open_wind(alt_path, **kw).load(), area=area,
+                                                     lowpass_filter=True, params=pub)
     return runs
 
 

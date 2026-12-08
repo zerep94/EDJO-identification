@@ -30,10 +30,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--filter", action="store_true", help="apply the 61-day / 10-day-cut-off Lanczos low-pass filter")
     p.add_argument("--filter-window", type=int, default=61)
     p.add_argument("--filter-cutoff", type=float, default=10.0)
-    p.add_argument("--length-method", choices=["legacy", "geodesic"], default="legacy",
-                   help="'legacy' reproduces the published code; 'geodesic' follows the paper text (see docs)")
-    p.add_argument("--zonal-inclusive", action="store_true", help="keep objects whose zonal extent equals the threshold")
-    p.add_argument("--physical-metric", action="store_true", help="scale east-west distances by cos(lat) in the moments")
+    p.add_argument("--published", action="store_true",
+                   help="reproduce the published code exactly (strict thresholds, legacy length, lat/lon-map moments); "
+                        "the three options below then default to the published choices")
+    p.add_argument("--length-method", choices=["legacy", "geodesic"], default=None,
+                   help="'geodesic' (default) follows the paper text; 'legacy' reproduces the published code")
+    p.add_argument("--strict-thresholds", action="store_true",
+                   help="require L > L* and zonal extent > L*_lambda, as the published code did (default: >=, as in the paper)")
+    p.add_argument("--zonal-inclusive", action="store_true", help=argparse.SUPPRESS)  # deprecated: now the default
+    p.add_argument("--physical-metric", action=argparse.BooleanOptionalAction, default=None,
+                   help="scale east-west distances by cos(lat) in the moments (default on; --no-physical-metric: off)")
     p.add_argument("-j", "--jobs", type=int, default=1, help="worker processes (-1 = all cores, -2 = all but one)")
     p.add_argument("-V", "--version", action="store_true", help="print the version and exit")
     return p
@@ -60,11 +66,18 @@ def main(argv=None) -> int:
     area = None
     if args.area:
         area = open_wind(args.area, lat_bounds=args.lat, lon_bounds=args.lon)
+    from dataclasses import replace
+
+    from .params import EDJOParams
+
+    base = EDJOParams.published() if args.published else EDJOParams()
+    opts = dict(length_method=args.length_method, physical_metric=args.physical_metric,
+                inclusive_thresholds=False if args.strict_thresholds else None)
+    params = replace(base, **{k: v for k, v in opts.items() if v is not None})
     res = find_edjos(
         u, area=area, lowpass_filter=args.filter, filter_window=args.filter_window,
         filter_cutoff_days=args.filter_cutoff, n_jobs=args.jobs, ucrit=args.ucrit, min_length_km=args.min_length,
-        min_zonal_extent_deg=args.min_zonal, length_method=args.length_method,
-        zonal_inclusive=args.zonal_inclusive, physical_metric=args.physical_metric,
+        min_zonal_extent_deg=args.min_zonal, params=params,
     )
     if out.endswith(".nc"):
         res.to_netcdf(out)

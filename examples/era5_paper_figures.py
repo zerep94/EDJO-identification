@@ -65,7 +65,7 @@ def subtitle(fig, df, extra=""):
 
 def distributions(df, out):
     fig, axes = plt.subplots(3, 3, figsize=(11, 9))
-    for ax, (v, (label, units, _)) in zip(axes.flat, VARS.items()):
+    for ax, (v, (label, units, _)) in zip(axes.flat, VARS.items(), strict=False):
         x = df[v].dropna()
         ax.hist(x.clip(*np.percentile(x, [0.1, 99.9])), bins=40, color=BLUE, edgecolor=SURFACE, linewidth=0.8)
         ax.axvline(x.mean(), color=INK, lw=1.2, ls="--")
@@ -100,7 +100,7 @@ def scatters(df, out):
     pairs = [("phibar", "alpha"), ("phibar", "umean"), ("phibar", "umass"),
              ("alpha", "umean"), ("lambdabar", "phibar"), ("umean", "umass")]
     fig, axes = plt.subplots(2, 3, figsize=(11, 7))
-    for ax, (xv, yv) in zip(axes.flat, pairs):
+    for ax, (xv, yv) in zip(axes.flat, pairs, strict=True):
         d = df[[xv, yv]].dropna()
         ax.scatter(d[xv], d[yv], s=5, color=BLUE, alpha=0.35, linewidths=0)
         slope, icept, r, p, _ = stats.linregress(d[xv], d[yv])
@@ -120,7 +120,7 @@ def winter_series(df, out):
     g = df.groupby("winter")
     show = ["phibar", "alpha", "umean", "umass"]
     fig, axes = plt.subplots(len(show) + 1, 1, figsize=(10, 11), sharex=True)
-    for ax, v in zip(axes, show):
+    for ax, v in zip(axes, show, strict=False):
         q = g[v].quantile([0.25, 0.75]).unstack()
         m = g[v].mean()
         ax.fill_between(m.index, q[0.25], q[0.75], color=BLUE, alpha=0.18, linewidth=0, label="interquartile range of days")
