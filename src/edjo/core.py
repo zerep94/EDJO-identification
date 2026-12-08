@@ -47,9 +47,9 @@ def find_edjos(
     time : 1-D array, optional
         Time stamps attached to the output.
     area : 2-D array ``(lat, lon)``, optional
-        Grid-cell area (m^2) in the same ordering as ``u``. Computed analytically if omitted
-        (:func:`edjo.grid.grid_cell_area`); pass the grid-area file you used originally to reproduce results
-        exactly.
+        Grid-cell area (m^2) in the same ordering as ``u``. Normally leave this out: it is then computed exactly
+        for a regular lat/lon grid (:func:`edjo.grid.grid_cell_area`) after the grid has been sorted, so no area
+        file is needed. Only pass it to reproduce results obtained with an external grid-area file.
     params : :class:`EDJOParams`, optional
         Algorithm parameters. Individual fields can also be given as keyword arguments, e.g.
         ``find_edjos(u, lat, lon, ucrit=8, length_method="geodesic")``.
@@ -82,12 +82,15 @@ def find_edjos(
     if u.shape[1:] != (len(lat), len(lon)):
         raise ValueError(f"Wind shape {u.shape[1:]} does not match (len(lat), len(lon)) = {(len(lat), len(lon))}.")
     if area is None:
+        # Computed on the canonical (sorted, -180..180) grid: cell edges taken from the input order would be wrong
+        # whenever the longitudes are not monotonic, e.g. [0, 300, ..., 358] from a 0..360 file cut to 60W-0.
+        lat, lon, u = canonicalise(lat, lon, u)
         area = grid_cell_area(lat, lon)
-    area = np.asarray(area, dtype=np.float64)
-    if area.shape != (len(lat), len(lon)):
-        raise ValueError(f"area must have shape (len(lat), len(lon)) = {(len(lat), len(lon))}; got {area.shape}.")
-
-    lat, lon, u, area = canonicalise(lat, lon, u, area)
+    else:
+        area = np.asarray(area, dtype=np.float64)
+        if area.shape != (len(lat), len(lon)):
+            raise ValueError(f"area must have shape (len(lat), len(lon)) = {(len(lat), len(lon))}; got {area.shape}.")
+        lat, lon, u, area = canonicalise(lat, lon, u, area)
     if time is None:
         time = np.arange(u.shape[0])
     time = np.asarray(time)

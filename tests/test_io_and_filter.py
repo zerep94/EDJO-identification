@@ -75,3 +75,27 @@ def test_parallel_matches_serial(grid2):
     a = edjo.find_edjos(w, lat, lon).all
     b = edjo.find_edjos(w, lat, lon, n_jobs=2).all
     assert a.equals(b)
+
+
+def test_area_correct_for_0_360_file(tmp_path):
+    """A 0..360 file cut to 60W-0 gives non-monotonic longitudes [0, 300, ..., 358]. The computed cell areas (and
+    hence umass, umean, lambdabar) must match those from the same field stored in -180..180."""
+    xr = pytest.importorskip("xarray")
+    lat = np.arange(89, -89.1, -2.0)
+    lon = np.arange(0, 360, 2.0)
+    LAT, LON = np.meshgrid(lat, lon, indexing="ij")
+    w = (20 * np.exp(-(((LON - 320) / 40) ** 2) - ((LAT - 45) / 6) ** 2) - 1)[None]  # reaches both domain edges
+    coords = {"time": [np.datetime64("2002-01-01")], "latitude": lat}
+    dims = ("time", "latitude", "longitude")
+    xr.Dataset({"u": (dims, w)}, coords={**coords, "longitude": lon}).to_netcdf(tmp_path / "u360.nc")
+    lon180 = (lon + 180) % 360 - 180
+    xr.Dataset({"u": (dims, w)}, coords={**coords, "longitude": lon180}).sortby("longitude").to_netcdf(tmp_path / "u180.nc")
+
+    res = {}
+    for name in ("u360", "u180"):
+        da = edjo.open_wind(tmp_path / f"{name}.nc", lat_bounds=(15, 75), lon_bounds=(-60, 0))
+        res[name] = edjo.find_edjos(da)
+    a, b = res["u360"].all, res["u180"].all
+    assert len(a) == 1 and a.touches_boundary[0]
+    for f in ("umass", "umean", "area", "phibar", "lambdabar", "alpha", "length_km"):
+        assert a[f][0] == pytest.approx(b[f][0], rel=1e-12), f

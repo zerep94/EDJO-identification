@@ -20,6 +20,9 @@ First release as an installable package (`pip install edjo`). Version 1.0 is the
 - Iris is optional.
 
 ### Fixed
+- Grid-cell areas are computed after the grid is sorted, so no area file is needed for any input. Previously, a
+  0..360 file cut to a domain such as 60W-0 gave the two edge columns widths of 300 and 151 degrees, inflating
+  `umass` and shifting `lambdabar`/`umean` for objects that reach the domain edge.
 - `ucrit="daily_mean"` used the first day's mean for every day.
 - Zonal extent was wrong for domains crossing 0° longitude.
 - The tilt of an exactly isotropic object was returned in radians.
