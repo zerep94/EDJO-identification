@@ -1,5 +1,5 @@
 # Development / analysis environment:  conda env create -f environment.yml && conda activate edjo
-# (to just use the package: conda install -c conda-forge edjo   or   pip install edjo)
+# (to just use the package: see docs/GUIDE.md)
 name: edjo
 channels:
   - conda-forge
