@@ -1,7 +1,6 @@
 # conda-forge recipe. Submit by copying this folder into a fork of
 # https://github.com/conda-forge/staged-recipes under recipes/edjo/ once version 2.0.0 is on PyPI,
-# then fill in the sha256 of the PyPI sdist (pip download edjo==2.0.0 --no-binary :all: --no-deps; sha256sum *.tar.gz)
-# and the licence.
+# then fill in the sha256 of the PyPI sdist (pip download edjo==2.0.0 --no-binary :all: --no-deps; sha256sum *.tar.gz).
 {% set name = "edjo" %}
 {% set version = "2.0.0" %}
 
@@ -23,7 +22,7 @@ build:
 requirements:
   host:
     - python {{ python_min }}
-    - hatchling >=1.18
+    - hatchling >=1.27
     - pip
   run:
     - python >={{ python_min }}
@@ -56,7 +55,7 @@ about:
   description: |
     Identifies eddy-driven jet objects in daily 850 hPa zonal wind and characterises their latitude,
     tilt and strength with two-dimensional moment analysis (Perez et al. 2024, Weather Clim. Dynam.).
-  license: REPLACE_WITH_SPDX_ID
+  license: MIT
   license_file: LICENSE
   doc_url: https://github.com/scjpleeds/EDJO-identification#readme
   dev_url: https://github.com/scjpleeds/EDJO-identification

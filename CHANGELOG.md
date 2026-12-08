@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- MIT licence (`LICENSE`), declared in the package metadata, `CITATION.cff` and the conda recipe.
+
 ### Fixed
 - Grid-cell areas are computed after the grid is sorted, so no area file is needed for any input. Previously, a
   0..360 file (e.g. ERA5 from the CDS) cut to a domain such as 60W-0 gave the two edge columns widths of 300 and 151

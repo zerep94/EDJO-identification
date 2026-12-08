@@ -126,8 +126,8 @@ Please cite the paper above and the software archive, https://doi.org/10.5281/ze
 
 ## Licence
 
-No licence has been chosen yet. Until one is added, the code is all-rights-reserved by default, which prevents
-reuse and blocks a conda-forge release.
+MIT, see [LICENSE](LICENSE). If you use EDJO in published work, please cite the paper and the software archive
+(see [Citation](#citation)).
 
 ## Contact
 

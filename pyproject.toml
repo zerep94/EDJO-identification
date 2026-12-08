@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.18"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -9,7 +9,8 @@ description = "Eddy-Driven Jet Object (EDJO) identification and 2-D moment diagn
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Jacob Perez", email = "scjp@leeds.ac.uk" }]
-# license = "..."            # TODO: choose a licence (see README); PyPI and conda-forge need one
+license = "MIT"
+license-files = ["LICENSE"]
 keywords = ["jet stream", "eddy-driven jet", "atmospheric science", "climate", "moment analysis", "ERA5"]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
@@ -47,7 +48,7 @@ Archive = "https://doi.org/10.5281/zenodo.12749978"
 packages = ["src/edjo"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/edjo", "tests", "docs", "README.md", "CHANGELOG.md", "CITATION.cff", "pyproject.toml"]
+include = ["src/edjo", "tests", "docs", "README.md", "CHANGELOG.md", "CITATION.cff", "LICENSE", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
