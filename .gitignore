@@ -8,3 +8,6 @@ dist/
 *.nc
 *.npz
 !tests/data/*.nc
+.*.sw?
+.DS_Store
+.claude/

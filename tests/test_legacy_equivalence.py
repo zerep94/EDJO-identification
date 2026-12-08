@@ -18,6 +18,13 @@ from synth import grid_area, make_grid, make_winds  # noqa: E402
 
 import edjo  # noqa: E402
 
+# The original length code divides by zero for a vertical major axis (scipy interp1d, then shapely on NaNs); that is
+# the behaviour being reproduced (methodology review, L4), so only these warnings are silenced, and only here.
+pytestmark = [
+    pytest.mark.filterwarnings("ignore:invalid value encountered in divide:RuntimeWarning"),
+    pytest.mark.filterwarnings("ignore:invalid value encountered in intersects:RuntimeWarning"),
+]
+
 KEYS = {"phibar": "phibar", "lambdabar": "lambdabar", "alpha": "alpha", "umean": "umean", "umass": "umass",
         "area": "area", "major": "major_axis_length"}
 
@@ -40,8 +47,8 @@ def test_matches_legacy(step, n, kw, seed):
     new = edjo.find_edjos(w, lat, lon, area=area, ucrit=kw.get("ucrit", 8), min_length_km=kw.get("min_length", 1661),
                           min_zonal_extent_deg=kw.get("min_zonal", 20))
     assert [len(r) for r in ref] == new.n_objects.tolist()
-    for objs_ref, objs_new in zip(ref, new.objects):
-        for a, b in zip(objs_ref, objs_new):
+    for objs_ref, objs_new in zip(ref, new.objects, strict=True):
+        for a, b in zip(objs_ref, objs_new, strict=True):
             for k_ref, k_new in KEYS.items():
                 assert b[k_new] == pytest.approx(a[k_ref], rel=1e-9, abs=1e-12)
             assert b["minor_axis_length"] == pytest.approx(abs(a["minor"]), rel=1e-6, abs=1e-5)

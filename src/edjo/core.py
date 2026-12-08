@@ -58,7 +58,9 @@ def find_edjos(
         identification. Apply it to a *continuous* daily series and subset seasons afterwards; the first and
         last ``(filter_window - 1) / 2`` days are dropped.
     n_jobs : int
-        Number of worker processes (``-1`` = all cores). Days are independent so this scales linearly.
+        Number of worker processes. Negative values count back from the number of cores, as in joblib:
+        ``-1`` = all cores, ``-2`` = all but one. Days are independent so this scales linearly. On macOS and
+        Windows, a script that uses ``n_jobs != 1`` must call ``find_edjos`` under ``if __name__ == "__main__":``.
 
     Returns
     -------
@@ -73,6 +75,7 @@ def find_edjos(
         params = replace(params, **param_kwargs)
     if not isinstance(params.ucrit, str) and params.ucrit <= 0:
         raise ValueError("ucrit must be positive: the moments use the wind as a (positive) mass density.")
+    n = _resolve_n_jobs(n_jobs)
 
     if u.ndim == 2:
         u = u[None]
@@ -81,6 +84,8 @@ def find_edjos(
         raise ValueError(f"Expected wind with dimensions (time, lat, lon); got shape {u.shape}.")
     if u.shape[1:] != (len(lat), len(lon)):
         raise ValueError(f"Wind shape {u.shape[1:]} does not match (len(lat), len(lon)) = {(len(lat), len(lon))}.")
+    if len(lat) < 2 or len(lon) < 2:
+        raise ValueError(f"The domain needs at least 2 latitudes and 2 longitudes; got {len(lat)} x {len(lon)}.")
     if area is None:
         # Computed on the canonical (sorted, -180..180) grid: cell edges taken from the input order would be wrong
         # whenever the longitudes are not monotonic, e.g. [0, 300, ..., 358] from a 0..360 file cut to 60W-0.
@@ -104,17 +109,26 @@ def find_edjos(
 
     u = np.ascontiguousarray(u)
     ctx = GridContext(lat, lon, area, params)
-    if n_jobs == 1 or u.shape[0] < 50:
+    if n == 1 or u.shape[0] < 50:
         objects = [detect_day(u[t], ctx) for t in range(u.shape[0])]
     else:
-        import os
-
-        n = (os.cpu_count() or 1) if n_jobs in (-1, 0) else max(1, int(n_jobs))
         chunks = np.array_split(np.arange(u.shape[0]), n * 4)
         with ProcessPoolExecutor(max_workers=n) as ex:
             parts = ex.map(_run_chunk, [(u[c], ctx) for c in chunks if len(c)])
         objects = [o for part in parts for o in part]
     return EDJOResults(objects=objects, time=time, params=params, lat=lat, lon=lon, min_length_km=ctx.min_length)
+
+
+def _resolve_n_jobs(n_jobs) -> int:
+    """Number of worker processes, joblib convention: ``-1`` = all cores, ``-2`` = all but one, ..."""
+    import os
+
+    n_jobs = int(n_jobs)
+    if n_jobs == 0:
+        raise ValueError("n_jobs must be a positive number of processes or negative (-1 = all cores); got 0.")
+    if n_jobs < 0:
+        return max(1, (os.cpu_count() or 1) + 1 + n_jobs)
+    return n_jobs
 
 
 def _unpack(u, lat, lon, time, area):

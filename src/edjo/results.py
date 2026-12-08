@@ -56,28 +56,47 @@ class EDJOResults:
 
     def largest_index(self) -> np.ndarray:
         """Index (within each day) of the object with the largest Umass; -1 on days without objects."""
-        return np.array([int(np.argmax([x["umass"] for x in o])) if o else -1 for o in self.objects])
+        if "largest_index" not in self._cache:
+            self._cache["largest_index"] = np.array(
+                [int(np.argmax([x["umass"] for x in o])) if o else -1 for o in self.objects], dtype=int)
+        return self._cache["largest_index"]
+
+    def _padded(self) -> np.ndarray:
+        """All diagnostics as one ``(time, object, field)`` float array, NaN-padded (built once)."""
+        if "padded" not in self._cache:
+            nmax = max(1, int(self.n_objects.max()) if len(self) else 1)
+            arr = np.full((len(self), nmax, len(FIELDS)), np.nan)
+            for t, objs in enumerate(self.objects):
+                if objs:
+                    arr[t, : len(objs)] = [[o[f] for f in FIELDS] for o in objs]
+            self._cache["padded"] = arr
+        return self._cache["padded"]
+
+    def _largest_array(self) -> np.ndarray:
+        """``(time, field)`` diagnostics of the largest-mass object of each day; NaN on days without objects."""
+        idx = self.largest_index()
+        arr = self._padded()[np.arange(len(self)), np.maximum(idx, 0)]
+        arr[idx < 0] = np.nan
+        return arr
 
     # ---------------------------------------------------------------------------------------------- tabular
-    def to_dataframe(self, which: str = "all"):
-        """``which="all"``: one row per object (columns ``time``, ``object``, ``n_objects`` + diagnostics).
+    def to_dataframe(self, which: str = "all", include_empty: bool = False):
+        """``which="all"``: one row per object (columns ``time``, ``object``, ``n_objects`` + diagnostics);
+        with ``include_empty=True`` days without objects also get a row (``object = -1``, NaN diagnostics), so
+        that every day appears.
         ``which="largest"``: one row per day for the largest-mass object; NaN where no object was found."""
         import pandas as pd
 
         if which == "all":
             rows = []
-            for t, objs in zip(self.time, self.objects):
+            for t, objs in zip(self.time, self.objects, strict=True):
                 for k, o in enumerate(objs):
                     rows.append({"time": t, "object": k, "n_objects": len(objs), **{f: o[f] for f in FIELDS}})
+                if include_empty and not objs:
+                    rows.append({"time": t, "object": -1, "n_objects": 0, **{f: np.nan for f in FIELDS}})
             return pd.DataFrame(rows, columns=["time", "object", "n_objects", *FIELDS])
         if which == "largest":
-            idx = self.largest_index()
-            data = {f: np.full(len(self), np.nan) for f in FIELDS}
-            for t, (objs, k) in enumerate(zip(self.objects, idx)):
-                if k >= 0:
-                    for f in FIELDS:
-                        data[f][t] = objs[k][f]
-            df = pd.DataFrame(data)
+            df = pd.DataFrame(self._largest_array(), columns=list(FIELDS))
             df.insert(0, "n_objects", self.n_objects)
             df.insert(0, "time", self.time)
             return df
@@ -102,23 +121,19 @@ class EDJOResults:
         """Dataset with dimensions ``(time, object)``: all objects (NaN-padded), plus ``largest_*`` variables."""
         import xarray as xr
 
-        nmax = max(1, int(self.n_objects.max()) if len(self) else 1)
-        ds = xr.Dataset(coords={"time": self.time, "object": np.arange(nmax)})
+        arr = self._padded()
+        lg = self._largest_array()
+        ds = xr.Dataset(coords={"time": self.time, "object": np.arange(arr.shape[1])})
         ds["n_objects"] = ("time", self.n_objects)
         ds["n_objects"].attrs["long_name"] = "Number of EDJOs on each day"
         ds["largest_object"] = ("time", self.largest_index())
         ds["largest_object"].attrs["long_name"] = "Index of the largest-Umass object (-1: none)"
-        for f in FIELDS:
-            arr = np.full((len(self), nmax), np.nan)
-            for t, objs in enumerate(self.objects):
-                for k, o in enumerate(objs):
-                    arr[t, k] = o[f]
+        for i, f in enumerate(FIELDS):
             units, name = FIELD_ATTRS[f]
-            ds[f] = (("time", "object"), arr, {"units": units, "long_name": name})
-        lg = self.largest
-        for f in FIELDS:
+            ds[f] = (("time", "object"), arr[:, :, i], {"units": units, "long_name": name})
+        for i, f in enumerate(FIELDS):
             units, name = FIELD_ATTRS[f]
-            ds[f"largest_{f}"] = ("time", lg[f].to_numpy(), {"units": units, "long_name": name + " (largest-mass object)"})
+            ds[f"largest_{f}"] = ("time", lg[:, i], {"units": units, "long_name": name + " (largest-mass object)"})
         p = asdict(self.params)
         ds.attrs.update({f"param_{k}": str(v) for k, v in p.items()})
         ds.attrs["min_length_km_used"] = self.min_length_km

@@ -124,6 +124,7 @@ def _legacy_length(rows, cols, mask_crop, r0, c0, ctx: GridContext) -> float:
     if len(co) < 3:
         return 0.0
     poly = Polygon(np.column_stack([co[:, 1] + c0, co[:, 0] + r0]))  # crop -> padded full-array pixels
+    shapely.prepare(poly)  # spatial index for the 1000 point tests below; same result, ~2x faster at 0.25 deg
     inside = np.flatnonzero(shapely.intersects_xy(poly, xs, ys))
     if inside.size == 0:
         return 0.0
@@ -188,22 +189,26 @@ def detect_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
         mask = F >= ucrit
     if not mask.any():
         return []
-    lab, n = ndimage.label(mask, structure=_S8)
-    idx = np.arange(1, n + 1)
-    vmax = np.asarray(ndimage.maximum(F, lab, idx), dtype=float)
-    slices = ndimage.find_objects(lab)
+    lab, _ = ndimage.label(mask, structure=_S8)
     lon = ctx.lon
     nlat, nlon = F.shape
-    out: List[dict] = []
-    for j in np.argsort(-vmax, kind="stable"):
-        if not vmax[j] > ucrit:  # no seed point strictly above the threshold
-            continue
-        sl = slices[j]
-        r0, c0 = sl[0].start, sl[1].start
-        zonal = float(lon[sl[1].stop - 1] - lon[c0])
+    # Cheap checks on the bounding boxes first (most small features fail the zonal test), then the maximum only of
+    # the survivors: avoids ndimage.maximum, which sorts the whole field. Python's sort is stable, so the visiting
+    # order equals a stable argsort of -max over all components.
+    cands = []
+    for j, sl in enumerate(ndimage.find_objects(lab)):
+        zonal = float(lon[sl[1].stop - 1] - lon[sl[1].start])
         if zonal < p.min_zonal_extent_deg or (zonal == p.min_zonal_extent_deg and not p.zonal_inclusive):
-            continue  # cheap check first: most small features fail here
+            continue
         m = lab[sl] == (j + 1)
+        vmax = float(F[sl][m].max())
+        if not vmax > ucrit:  # no seed point strictly above the threshold
+            continue
+        cands.append((vmax, sl, m, zonal))
+    cands.sort(key=lambda c: -c[0])
+    out: List[dict] = []
+    for _, sl, m, zonal in cands:
+        r0, c0 = sl[0].start, sl[1].start
         rr, cc = np.nonzero(m)
         rows, cols = rr + r0, cc + c0
         mom = _moments(rows, cols, F, ctx)

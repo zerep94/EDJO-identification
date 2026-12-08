@@ -42,7 +42,7 @@ From the command line:
 
 ```bash
 edjo era5_u_daily.nc --level 850 --filter -o edjo_era5.nc
-edjo model_ua.nc --level 85000 --filter -j -1 -o model.csv      # all cores, one row per object
+edjo model_ua.nc --level 85000 --filter -j -1 -o model.csv      # all cores, one row per object (object=-1 on empty days)
 edjo era5_u_daily.nc --filter -o ERA5_Ucrit8.npz                # original *_full.npz / *_lm.npz format
 edjo --help
 ```
@@ -74,7 +74,14 @@ Defaults reproduce the published results exactly.
 | `length_method` | `"legacy"` | `"geodesic"` measures L as the paper describes it |
 | `physical_metric` | `False` | `True` measures tilt and axis lengths on the sphere instead of on the lat/lon map |
 | `lowpass_filter` | `False` | 61-day Lanczos filter with a 10-day cut-off |
-| `n_jobs` | `1` | Worker processes; `-1` uses every core |
+| `n_jobs` | `1` | Worker processes; `-1` uses every core, `-2` all but one |
+
+With `n_jobs` other than 1, put the call under `if __name__ == "__main__":` in scripts: on macOS and Windows the
+worker processes re-import the script (see `examples/era5_north_atlantic.py`).
+
+Grid-cell areas are computed exactly from the latitude/longitude grid, so no area file is needed. `area=` (CLI
+`--area`) accepts one, matched to the wind grid by coordinate, only to reproduce results made with e.g. `cdo gridarea`.
+Rotated-pole and projected grids are rejected: regrid to a regular latitude/longitude grid first.
 
 `docs/METHODOLOGY_REVIEW.md` explains each switch, why it exists and how much it changes the results.
 

@@ -17,7 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("input", help="netCDF/GRIB file with daily zonal wind")
     p.add_argument("-o", "--output", required=True,
-                   help="output file: .nc (netCDF), .csv (one row per object) or a prefix ending in .npz "
+                   help="output file: .nc (netCDF), .csv (one row per object; days without one get object=-1) or a prefix ending in .npz "
                         "(writes <prefix>_full.npz and <prefix>_lm.npz in the original format)")
     p.add_argument("--var", help="variable name (default: the only data variable)")
     p.add_argument("--level", type=float, help="pressure level to select, in the file's units (e.g. 850 or 85000)")
@@ -34,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="'legacy' reproduces the published code; 'geodesic' follows the paper text (see docs)")
     p.add_argument("--zonal-inclusive", action="store_true", help="keep objects whose zonal extent equals the threshold")
     p.add_argument("--physical-metric", action="store_true", help="scale east-west distances by cos(lat) in the moments")
-    p.add_argument("-j", "--jobs", type=int, default=1, help="worker processes (-1 = all cores)")
+    p.add_argument("-j", "--jobs", type=int, default=1, help="worker processes (-1 = all cores, -2 = all but one)")
     p.add_argument("-V", "--version", action="store_true", help="print the version and exit")
     return p
 
@@ -47,7 +47,11 @@ def main(argv=None) -> int:
 
         print(__version__)
         return 0
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    out = args.output
+    if not out.endswith((".nc", ".csv", ".npz")):
+        parser.error("--output must end in .nc, .csv or .npz")  # checked before the (possibly long) run
 
     from . import find_edjos, open_wind
 
@@ -62,16 +66,12 @@ def main(argv=None) -> int:
         min_zonal_extent_deg=args.min_zonal, length_method=args.length_method,
         zonal_inclusive=args.zonal_inclusive, physical_metric=args.physical_metric,
     )
-    out = args.output
     if out.endswith(".nc"):
         res.to_netcdf(out)
     elif out.endswith(".csv"):
-        res.all.to_csv(out, index=False)
-    elif out.endswith(".npz"):
-        res.to_legacy_npz(out[: -len(".npz")])
+        res.to_dataframe("all", include_empty=True).to_csv(out, index=False)
     else:
-        print("Output must end in .nc, .csv or .npz", file=sys.stderr)
-        return 2
+        res.to_legacy_npz(out[: -len(".npz")])
     n = res.n_objects
     print(f"{len(n)} days, {n.sum()} objects ({(n == 0).mean():.1%} days with none, {(n >= 2).mean():.1%} with 2+) "
           f"in {time.time() - t0:.1f} s -> {out}")

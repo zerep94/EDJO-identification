@@ -60,10 +60,11 @@ def canonicalise(lat, lon, *arrays_with_latlon_last_two_axes):
             "Longitude range appears to cross the +/-180 degree meridian or has gaps; "
             "this is not supported. Select a domain that does not wrap."
         )
+    identity = np.array_equal(lat_order, np.arange(len(lat))) and np.array_equal(lon_order, np.arange(len(lon)))
     out = []
     for a in arrays_with_latlon_last_two_axes:
         a = np.asarray(a)
-        a = np.take(a, lat_order, axis=-2)
-        a = np.take(a, lon_order, axis=-1)
+        if not identity:  # one copy (instead of one per axis), and none at all for data already in canonical order
+            a = a[..., lat_order[:, None], lon_order[None, :]]
         out.append(a)
     return (lat_c, lon_c, *out)
