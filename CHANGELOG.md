@@ -12,6 +12,8 @@
   the domain edge.
 - An area file (`area=` / `--area`) is matched to the wind grid by coordinate value, so its dimension names
   (`lat`/`lon` vs `latitude`/`longitude`), latitude order and longitude convention no longer have to match.
+- `open_wind` treated CDO's `time_bnds(time, bnds)` as a second data variable, so every CDO-processed file needed
+  `var=`; only variables on the latitude/longitude grid are now considered.
 - `open_wind(lon_bounds=(west, east))` with west > east raised no error and selected the rest of the globe.
 - A single-day xarray/Iris field lost its time stamp (`time` became `[0]`).
 - CSV output from the CLI omitted days without objects; they now appear with `object = -1`

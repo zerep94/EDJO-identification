@@ -27,6 +27,15 @@ def test_open_wind_returns_sorted_longitudes(tmp_path):
     assert np.all(np.diff((v + 180) % 360 - 180) > 0)
 
 
+def test_open_wind_ignores_bounds_variables(tmp_path):
+    """CDO-processed files carry time_bnds(time, bnds), which is not a second data variable."""
+    path, *_ = _era5_like(tmp_path)
+    ds = xr.open_dataset(path).load()
+    ds["time_bnds"] = (("time", "bnds"), np.zeros((ds.sizes["time"], 2)))
+    ds.to_netcdf(tmp_path / "cdo.nc")
+    assert edjo.open_wind(tmp_path / "cdo.nc").name == "u"
+
+
 def test_lon_bounds_west_greater_than_east_rejected(tmp_path):
     path, *_ = _era5_like(tmp_path)
     with pytest.raises(ValueError, match="west must be less than east"):

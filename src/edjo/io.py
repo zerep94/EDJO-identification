@@ -113,7 +113,11 @@ def open_wind(path, var=None, level=None, lat_bounds=None, lon_bounds=None):
 
     ds = xr.open_dataset(path)
     if var is None:
-        cands = [v for v in ds.data_vars if ds[v].ndim >= 2]
+        def gridded(v):  # a field on the lat/lon grid; skips e.g. CDO's time_bnds(time, bnds)
+            dims = {d.lower() for d in ds[v].dims}
+            return bool(dims & set(_LAT) and dims & set(_LON))
+
+        cands = [v for v in ds.data_vars if gridded(v)]
         if len(cands) != 1:
             raise ValueError(f"Several data variables in {path}: {cands}; pass var=...")
         var = cands[0]
