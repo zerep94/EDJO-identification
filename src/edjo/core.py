@@ -1,0 +1,133 @@
+"""Public entry point: run EDJO identification over a time series of 850 hPa zonal wind."""
+from __future__ import annotations
+
+from concurrent.futures import ProcessPoolExecutor
+from typing import Optional, Sequence
+
+import numpy as np
+
+from .detect import GridContext, detect_day
+from .filtering import filter_margin, lowpass
+from .grid import canonicalise, grid_cell_area
+from .params import EDJOParams
+from .results import EDJOResults
+
+
+def _run_chunk(args):
+    data, ctx = args
+    return [detect_day(day, ctx) for day in data]
+
+
+def find_edjos(
+    u,
+    lat: Optional[Sequence[float]] = None,
+    lon: Optional[Sequence[float]] = None,
+    time=None,
+    area=None,
+    params: Optional[EDJOParams] = None,
+    *,
+    lowpass_filter: bool = False,
+    filter_window: int = 61,
+    filter_cutoff_days: float = 10.0,
+    normalise_filter: bool = False,
+    n_jobs: int = 1,
+    **param_kwargs,
+) -> EDJOResults:
+    """Identify eddy-driven jet objects in daily 850 hPa zonal wind.
+
+    Parameters
+    ----------
+    u : array-like, ``xarray.DataArray`` or ``iris.cube.Cube``
+        Zonal wind (m/s) with dimensions ``(time, lat, lon)`` (a single 2-D field is also accepted). For
+        xarray/iris input ``lat``, ``lon`` and ``time`` are taken from the coordinates; a singleton
+        pressure dimension is squeezed out.
+    lat, lon : 1-D arrays
+        Grid coordinates (degrees). Any ordering and either longitude convention (-180..180 or 0..360) is
+        accepted; domains that cross the dateline are not.
+    time : 1-D array, optional
+        Time stamps attached to the output.
+    area : 2-D array ``(lat, lon)``, optional
+        Grid-cell area (m^2) in the same ordering as ``u``. Computed analytically if omitted
+        (:func:`edjo.grid.grid_cell_area`); pass the grid-area file you used originally to reproduce results
+        exactly.
+    params : :class:`EDJOParams`, optional
+        Algorithm parameters. Individual fields can also be given as keyword arguments, e.g.
+        ``find_edjos(u, lat, lon, ucrit=8, length_method="geodesic")``.
+    lowpass_filter : bool
+        Apply the Lanczos low-pass filter (``filter_window`` days, ``filter_cutoff_days`` cut-off) before
+        identification. Apply it to a *continuous* daily series and subset seasons afterwards; the first and
+        last ``(filter_window - 1) / 2`` days are dropped.
+    n_jobs : int
+        Number of worker processes (``-1`` = all cores). Days are independent so this scales linearly.
+
+    Returns
+    -------
+    :class:`EDJOResults`
+    """
+    u, lat, lon, time, area = _unpack(u, lat, lon, time, area)
+    if params is None:
+        params = EDJOParams(**param_kwargs)
+    elif param_kwargs:
+        from dataclasses import replace
+
+        params = replace(params, **param_kwargs)
+    if not isinstance(params.ucrit, str) and params.ucrit <= 0:
+        raise ValueError("ucrit must be positive: the moments use the wind as a (positive) mass density.")
+
+    if u.ndim == 2:
+        u = u[None]
+        time = None if time is None else np.atleast_1d(time)
+    if u.ndim != 3:
+        raise ValueError(f"Expected wind with dimensions (time, lat, lon); got shape {u.shape}.")
+    if u.shape[1:] != (len(lat), len(lon)):
+        raise ValueError(f"Wind shape {u.shape[1:]} does not match (len(lat), len(lon)) = {(len(lat), len(lon))}.")
+    if area is None:
+        area = grid_cell_area(lat, lon)
+    area = np.asarray(area, dtype=np.float64)
+    if area.shape != (len(lat), len(lon)):
+        raise ValueError(f"area must have shape (len(lat), len(lon)) = {(len(lat), len(lon))}; got {area.shape}.")
+
+    lat, lon, u, area = canonicalise(lat, lon, u, area)
+    if time is None:
+        time = np.arange(u.shape[0])
+    time = np.asarray(time)
+    if len(time) != u.shape[0]:
+        raise ValueError("time must have the same length as the first dimension of u.")
+
+    if lowpass_filter:
+        m = filter_margin(filter_window, filter_cutoff_days)
+        u = lowpass(u, filter_window, filter_cutoff_days, axis=0, normalise=normalise_filter)
+        time = time[m : len(time) - m]
+
+    u = np.ascontiguousarray(u)
+    ctx = GridContext(lat, lon, area, params)
+    if n_jobs == 1 or u.shape[0] < 50:
+        objects = [detect_day(u[t], ctx) for t in range(u.shape[0])]
+    else:
+        import os
+
+        n = (os.cpu_count() or 1) if n_jobs in (-1, 0) else max(1, int(n_jobs))
+        chunks = np.array_split(np.arange(u.shape[0]), n * 4)
+        with ProcessPoolExecutor(max_workers=n) as ex:
+            parts = ex.map(_run_chunk, [(u[c], ctx) for c in chunks if len(c)])
+        objects = [o for part in parts for o in part]
+    return EDJOResults(objects=objects, time=time, params=params, lat=lat, lon=lon, min_length_km=ctx.min_length)
+
+
+def _unpack(u, lat, lon, time, area):
+    """Accept numpy arrays, xarray.DataArray or iris.cube.Cube."""
+    mod = type(u).__module__
+    if mod.startswith("xarray"):
+        from .io import _from_xarray
+
+        return _from_xarray(u, lat, lon, time, area)
+    if mod.startswith("iris"):
+        from .io import _from_iris
+
+        return _from_iris(u, lat, lon, time, area)
+    if lat is None or lon is None:
+        raise ValueError("lat and lon must be given when u is a plain array.")
+    u = np.asarray(u)
+    if np.ma.isMaskedArray(u):
+        u = np.ma.filled(u.astype(float), np.nan)
+    return u, np.asarray(lat, float), np.asarray(lon, float), time, area

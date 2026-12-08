@@ -1,0 +1,156 @@
+"""Container for EDJO identification results."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import List
+
+import numpy as np
+
+from .params import EDJOParams
+
+#: Diagnostics stored for every object, in output order.
+FIELDS = (
+    "phibar", "lambdabar", "alpha", "umean", "umass", "area", "major_axis_length", "minor_axis_length",
+    "length_km", "zonal_extent_deg", "umax", "seed_lat", "seed_lon", "ucrit", "touches_boundary",
+)
+
+FIELD_ATTRS = {
+    "phibar": ("degrees_north", "Wind-weighted centre-of-mass latitude (jet latitude, phi)"),
+    "lambdabar": ("degrees_east", "Wind-weighted centre-of-mass longitude"),
+    "alpha": ("degrees", "Jet tilt: angle of major axis to a latitude circle, positive SW-NE"),
+    "umean": ("m s-1", "Mean jet strength Umass/area"),
+    "umass": ("m3 s-1", "Jet 'mass' (area-integrated zonal wind)"),
+    "area": ("m2", "Object area"),
+    "major_axis_length": ("km", "3 x RMS spread along the major axis"),
+    "minor_axis_length": ("km", "3 x RMS spread along the minor axis"),
+    "length_km": ("km", "Object length used in the length check"),
+    "zonal_extent_deg": ("degrees", "Longitude span between outermost grid points"),
+    "umax": ("m s-1", "Maximum wind in the object (seed point value)"),
+    "seed_lat": ("degrees_north", "Latitude of the seed point"),
+    "seed_lon": ("degrees_east", "Longitude of the seed point"),
+    "ucrit": ("m s-1", "Wind threshold used on that day"),
+    "touches_boundary": ("1", "1 if the object touches the domain edge (diagnostics may be truncated)"),
+}
+
+
+@dataclass
+class EDJOResults:
+    """Objects found on each day. ``objects[t]`` is a list of dicts sorted by decreasing seed wind speed."""
+
+    objects: List[List[dict]]
+    time: np.ndarray
+    params: EDJOParams
+    lat: np.ndarray
+    lon: np.ndarray
+    min_length_km: float
+    _cache: dict = field(default_factory=dict, repr=False)
+
+    # ---------------------------------------------------------------------------------------------------- basic
+    def __len__(self):
+        return len(self.objects)
+
+    @property
+    def n_objects(self) -> np.ndarray:
+        """Number of objects found on each day."""
+        return np.array([len(o) for o in self.objects])
+
+    def largest_index(self) -> np.ndarray:
+        """Index (within each day) of the object with the largest Umass; -1 on days without objects."""
+        return np.array([int(np.argmax([x["umass"] for x in o])) if o else -1 for o in self.objects])
+
+    # ---------------------------------------------------------------------------------------------- tabular
+    def to_dataframe(self, which: str = "all"):
+        """``which="all"``: one row per object (columns ``time``, ``object``, ``n_objects`` + diagnostics).
+        ``which="largest"``: one row per day for the largest-mass object; NaN where no object was found."""
+        import pandas as pd
+
+        if which == "all":
+            rows = []
+            for t, objs in zip(self.time, self.objects):
+                for k, o in enumerate(objs):
+                    rows.append({"time": t, "object": k, "n_objects": len(objs), **{f: o[f] for f in FIELDS}})
+            return pd.DataFrame(rows, columns=["time", "object", "n_objects", *FIELDS])
+        if which == "largest":
+            idx = self.largest_index()
+            data = {f: np.full(len(self), np.nan) for f in FIELDS}
+            for t, (objs, k) in enumerate(zip(self.objects, idx)):
+                if k >= 0:
+                    for f in FIELDS:
+                        data[f][t] = objs[k][f]
+            df = pd.DataFrame(data)
+            df.insert(0, "n_objects", self.n_objects)
+            df.insert(0, "time", self.time)
+            return df
+        raise ValueError("which must be 'all' or 'largest'")
+
+    @property
+    def all(self):
+        """Every object as a :class:`pandas.DataFrame` (see :meth:`to_dataframe`)."""
+        if "all" not in self._cache:
+            self._cache["all"] = self.to_dataframe("all")
+        return self._cache["all"]
+
+    @property
+    def largest(self):
+        """Largest-mass object per day as a :class:`pandas.DataFrame` (see :meth:`to_dataframe`)."""
+        if "largest" not in self._cache:
+            self._cache["largest"] = self.to_dataframe("largest")
+        return self._cache["largest"]
+
+    # -------------------------------------------------------------------------------------------------- xarray
+    def to_xarray(self):
+        """Dataset with dimensions ``(time, object)``: all objects (NaN-padded), plus ``largest_*`` variables."""
+        import xarray as xr
+
+        nmax = max(1, int(self.n_objects.max()) if len(self) else 1)
+        ds = xr.Dataset(coords={"time": self.time, "object": np.arange(nmax)})
+        ds["n_objects"] = ("time", self.n_objects)
+        ds["n_objects"].attrs["long_name"] = "Number of EDJOs on each day"
+        ds["largest_object"] = ("time", self.largest_index())
+        ds["largest_object"].attrs["long_name"] = "Index of the largest-Umass object (-1: none)"
+        for f in FIELDS:
+            arr = np.full((len(self), nmax), np.nan)
+            for t, objs in enumerate(self.objects):
+                for k, o in enumerate(objs):
+                    arr[t, k] = o[f]
+            units, name = FIELD_ATTRS[f]
+            ds[f] = (("time", "object"), arr, {"units": units, "long_name": name})
+        lg = self.largest
+        for f in FIELDS:
+            units, name = FIELD_ATTRS[f]
+            ds[f"largest_{f}"] = ("time", lg[f].to_numpy(), {"units": units, "long_name": name + " (largest-mass object)"})
+        p = asdict(self.params)
+        ds.attrs.update({f"param_{k}": str(v) for k, v in p.items()})
+        ds.attrs["min_length_km_used"] = self.min_length_km
+        ds.attrs["references"] = "Perez et al. (2024), Weather Clim. Dynam., 5, 1061-1078, doi:10.5194/wcd-5-1061-2024"
+        from . import __version__
+
+        ds.attrs["edjo_version"] = __version__
+        return ds
+
+    def to_netcdf(self, path):
+        """Write :meth:`to_xarray` to a netCDF file."""
+        self.to_xarray().to_netcdf(path)
+
+    # -------------------------------------------------------------------------------------------- legacy npz
+    def to_legacy_npz(self, prefix: str):
+        """Write ``<prefix>_full.npz`` and ``<prefix>_lm.npz`` with the keys used by the original scripts
+        (``phibar, lambdabar, alpha, umean, umass, area, major_axis_length, minor_axis_length, labels, ucrit``).
+
+        As in the original, days without an object hold ``0`` (not NaN) - filter on ``labels > 0`` before
+        averaging. ``regions``/``flood`` (scikit-image objects and masks) are not written.
+        """
+        keymap = {"phibar": "phibar", "lambdabar": "lambdabar", "alpha": "alpha", "umean": "umean",
+                  "umass": "umass", "area": "area", "major_axis_length": "major_axis_length",
+                  "minor_axis_length": "minor_axis_length"}
+        n = self.n_objects
+        ucrit = np.array([o[0]["ucrit"] if o else (self.params.ucrit if not isinstance(self.params.ucrit, str) else np.nan)
+                          for o in self.objects], dtype=object)
+        full, lm = {}, {}
+        for out, f in keymap.items():
+            per_day = [[o[f] for o in objs] if objs else [0] for objs in self.objects]
+            full[out] = np.array(per_day + [None], dtype=object)[:-1]  # force a 1-D object array
+            lg = self.largest[f].to_numpy()
+            lm[out] = np.where(np.isnan(lg), 0, lg).astype(object)
+        np.savez(f"{prefix}_full.npz", ucrit=ucrit, labels=n, time=self.time, **full)
+        np.savez(f"{prefix}_lm.npz", ucrit=ucrit, labels=n, time=self.time, **lm)

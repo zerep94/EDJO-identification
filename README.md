@@ -1,19 +1,127 @@
-# EDJO-identification
-Python code for the Eddy-Driven Jet Object (EDJO) identification methodology described in the paper:
+# EDJO: Eddy-Driven Jet Object identification
 
-A new characterization of the North Atlantic eddy-driven jet using 2-dimensional moment analysis (10.5194/egusphere-2024-318)
+Identifies the eddy-driven jet as two-dimensional objects in daily 850 hPa zonal wind and characterises each one by
+its latitude, longitude, tilt, strength and size using two-dimensional moment analysis.
 
-## Folder contents 
-In the folder EDJO_finding_scripts, you will find 5 files: 
+This is the method of
 
-1. edjo_diagnostic_finding_script.py 
-2. functions.py
-3. inputs.py
-4. my_regions.py
-5. environment.yml
+> Perez, J., Maycock, A. C., Griffiths, S. D., Hardiman, S. C. and McKenna, C. M. (2024). A new characterisation of
+> the North Atlantic eddy-driven jet using two-dimensional moment analysis. *Weather and Climate Dynamics*, 5,
+> 1061–1078. https://doi.org/10.5194/wcd-5-1061-2024
 
-If you only want to apply the method then you need to install the conda environment using jet_env.yml, then update the inputs.py with the relevant files (wind and grid area data) and processing (low pass filtering, domain slicing, choice of region size, choice of Ucrit value). Once these are updated you can run the edjo_diagnostic_finding_script.py which will save two files, one containing all of the EDJOs found and another only containg the EDJOs with the largest mass. 
+## Installation
 
-The other files contain the code that finds the objects (find_blobs.py) and the EDJO class (my_regions.py) which is used to calculate the various diagnostics. 
+```bash
+pip install edjo
+# or
+conda install -c conda-forge edjo
+```
 
-Any questions or comments please don't hesitate to contact me: scjp@leeds.ac.uk
+From a checkout: `pip install -e ".[test]"`, or `conda env create -f environment.yml` for a full environment.
+
+## Quick start
+
+```python
+import edjo
+
+# Daily zonal wind, any lat/lon ordering, -180..180 or 0..360 longitudes
+u = edjo.open_wind("era5_u_daily.nc", level=850, lat_bounds=(15, 75), lon_bounds=(-60, 0))
+
+res = edjo.find_edjos(u, lowpass_filter=True)   # 61-day Lanczos, 10-day cut-off, as in the paper
+
+res.largest        # pandas DataFrame, one row per day: the largest-mass object (NaN on days with none)
+res.all            # one row per object
+res.n_objects      # objects per day
+res.to_netcdf("edjo_era5.nc")
+```
+
+`find_edjos` also accepts plain NumPy arrays (`find_edjos(u, lat, lon, time=...)`) and Iris cubes. Apply the
+filter to a continuous daily series and select seasons afterwards; 30 days are lost at each end.
+
+From the command line:
+
+```bash
+edjo era5_u_daily.nc --level 850 --filter -o edjo_era5.nc
+edjo model_ua.nc --level 85000 --filter -j -1 -o model.csv      # all cores, one row per object
+edjo era5_u_daily.nc --filter -o ERA5_Ucrit8.npz                # original *_full.npz / *_lm.npz format
+edjo --help
+```
+
+## Output
+
+| Variable | Units | Meaning |
+|---|---|---|
+| `phibar`, `lambdabar` | degrees | Wind-weighted centre of mass (jet latitude φ and longitude λ) |
+| `alpha` | degrees | Tilt of the major axis relative to a latitude circle; positive is SW–NE |
+| `umean` | m s⁻¹ | Mean strength, Umass / area |
+| `umass` | m³ s⁻¹ | Area-integrated zonal wind |
+| `area` | m² | Object area |
+| `major_axis_length`, `minor_axis_length` | km | 3 × RMS spread along each principal axis |
+| `length_km`, `zonal_extent_deg` | km, degrees | The quantities used in the two length checks |
+| `umax`, `seed_lat`, `seed_lon` | m s⁻¹, degrees | Seed point (wind maximum) of the object |
+| `touches_boundary` | 0/1 | Object reaches the domain edge, so its diagnostics may be truncated |
+
+## Parameters
+
+Defaults reproduce the published results exactly.
+
+| Argument | Default | Meaning |
+|---|---|---|
+| `ucrit` | `8.0` | Wind threshold U* (m/s), or `"daily_mean"` |
+| `min_length_km` | `1661` | Minimum length L*; `"auto"` derives it from the domain as the paper does |
+| `min_zonal_extent_deg` | `20` | Minimum longitudinal extent L*λ |
+| `zonal_inclusive` | `False` | `True` applies L*λ as `≥` (paper text) instead of `>` (published code) |
+| `length_method` | `"legacy"` | `"geodesic"` measures L as the paper describes it |
+| `physical_metric` | `False` | `True` measures tilt and axis lengths on the sphere instead of on the lat/lon map |
+| `lowpass_filter` | `False` | 61-day Lanczos filter with a 10-day cut-off |
+| `n_jobs` | `1` | Worker processes; `-1` uses every core |
+
+`docs/METHODOLOGY_REVIEW.md` explains each switch, why it exists and how much it changes the results.
+
+## What changed from the original scripts
+
+The published scripts are kept unchanged in `legacy/`, and the test suite checks that the package reproduces them
+to round-off (relative differences below 1e-12) on thousands of synthetic days.
+
+**Speed.** The detection runs one connected-component pass per day instead of flooding from every maximum, the
+moments are vectorised instead of looping over grid points in Python, and the length check intersects the axis line
+with the outline in one call rather than building 1,000 point objects. Single core:
+
+| Grid | Original | Package | Speed-up | 1959–2020 daily (22,600 days) |
+|---|---|---|---|---|
+| 2° (paper) | 8.6 ms/day | 0.43 ms/day | ×20 | 3.2 min → 10 s |
+| 1° | 17 ms/day | 0.86 ms/day | ×19 | 6.3 min → 20 s |
+| 0.25° (ERA5 native) | 137 ms/day | 2.3 ms/day | ×60 | 52 min → 52 s |
+
+Days are independent, so `n_jobs` scales close to linearly on top of this.
+
+**Fixes** that matter outside the published configuration: `ucrit="daily_mean"` was stuck at the first day's value;
+the zonal extent was wrong for domains crossing 0° longitude; the length check depended on whether latitudes were
+stored ascending or descending; and days without a jet were stored as zeros. Full details and measured impacts are in
+the methodology review.
+
+**Packaging.** Iris is no longer required (xarray, NumPy and Iris inputs all work); results come back as pandas or
+xarray objects with units and metadata; there is a command-line tool, a test suite and CI.
+
+## Reproducing the paper
+
+```python
+res = edjo.find_edjos(u, lowpass_filter=True)     # defaults = published configuration
+res.to_legacy_npz("ERA5_19592020_diagnostics_Ucrit8")
+```
+
+Pass the grid-area field you used originally (`area=...`, or `--area gridarea.nc`) to match to the last digit;
+otherwise cell areas are computed analytically, which differs by a fraction of a percent at most.
+
+## Citation
+
+Please cite the paper above and the software archive, https://doi.org/10.5281/zenodo.12749978 (see `CITATION.cff`).
+
+## Licence
+
+No licence has been chosen yet. Until one is added, the code is all-rights-reserved by default, which prevents
+reuse and blocks a conda-forge release.
+
+## Contact
+
+Jacob Perez, scjp@leeds.ac.uk. Issues and pull requests are welcome.

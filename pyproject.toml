@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "edjo"
+version = "2.0.0"
+description = "Eddy-Driven Jet Object (EDJO) identification and 2-D moment diagnostics of the eddy-driven jet"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Jacob Perez", email = "scjp@leeds.ac.uk" }]
+# license = "..."            # TODO: choose a licence (see README); PyPI and conda-forge need one
+keywords = ["jet stream", "eddy-driven jet", "atmospheric science", "climate", "moment analysis", "ERA5"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Scientific/Engineering :: Atmospheric Science",
+  "Operating System :: OS Independent",
+]
+dependencies = [
+  "numpy>=1.23",
+  "scipy>=1.9",
+  "scikit-image>=0.20",
+  "shapely>=2.0",
+  "geographiclib>=2.0",
+  "pandas>=1.5",
+  "xarray>=2022.6",
+  "netCDF4>=1.6",
+]
+
+[project.optional-dependencies]
+iris = ["scitools-iris>=3.4"]
+test = ["pytest>=7", "geopy>=2.3"]
+dev = ["pytest>=7", "geopy>=2.3", "build", "twine", "ruff"]
+
+[project.scripts]
+edjo = "edjo.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/scjpleeds/EDJO-identification"
+Paper = "https://doi.org/10.5194/wcd-5-1061-2024"
+Archive = "https://doi.org/10.5281/zenodo.12749978"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/edjo"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/edjo", "tests", "docs", "README.md", "CHANGELOG.md", "CITATION.cff", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+filterwarnings = ["ignore::FutureWarning", "ignore::RuntimeWarning"]
+
+[tool.ruff]
+line-length = 145

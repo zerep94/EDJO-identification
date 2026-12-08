@@ -1,16 +1,21 @@
-name: jet_env
+# Development / analysis environment:  conda env create -f environment.yml && conda activate edjo
+# (to just use the package: conda install -c conda-forge edjo   or   pip install edjo)
+name: edjo
 channels:
   - conda-forge
-  - defaults
 dependencies:
-  - python 
-  - iris 
-  - scikit-image
-  - shapely
-  - matplotlib 
+  - python>=3.10
+  - numpy>=1.23
+  - scipy>=1.9
+  - scikit-image>=0.20
+  - shapely>=2.0
+  - geographiclib>=2.0
+  - pandas>=1.5
+  - xarray>=2022.6
+  - netcdf4>=1.6
+  - iris            # optional: only to pass Iris cubes directly
+  - geopy           # tests/benchmarks against the legacy code
+  - pytest
   - pip
-  - numpy 
   - pip:
-    - geopy 
-    
-  
+    - -e .
