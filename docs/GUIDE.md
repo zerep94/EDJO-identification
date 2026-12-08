@@ -173,6 +173,7 @@ Individual settings can be passed as keywords, e.g. `find_edjos(u, ucrit=10, min
 | `res.largest` | pandas DataFrame, one row per day: the object with the largest mass (`umass`); NaN on days without one |
 | `res.all` | pandas DataFrame, one row per object |
 | `res.n_objects` | NumPy array: objects per day |
+| `res.primary(jump_penalty=0.05)` | as `res.largest`, but chosen for continuity: does not flip between the branches of a split jet from day to day (`is_largest` column marks days where it is also the largest) |
 | `res.objects` | list (one per day) of lists of dicts, one dict per object |
 | `res.to_dataframe("all", include_empty=True)` | as `res.all`, with a row (object = -1) for days without an object |
 | `res.to_xarray()` / `res.to_netcdf(path)` | Dataset with `(time, object)` fields and `largest_*` per-day fields |
@@ -191,6 +192,11 @@ Fields of each object:
 | `length_km`, `zonal_extent_deg` | km, degrees | The two quantities tested against L* and L*λ |
 | `umax`, `seed_lat`, `seed_lon` | m s⁻¹, degrees | Strongest wind in the object and where it is |
 | `touches_boundary` | 0/1 | The object reaches the domain edge, so it may be cut short |
+
+**Largest or primary?** `largest` reproduces the paper. On split-jet days the two branches can swap the largest
+mass from one day to the next, making the jet latitude jump by 20° or more; `primary()` follows one branch unless
+the other stays bigger, which matters for day-to-day statistics (persistence, transitions) but hardly changes
+seasonal distributions.
 
 **Days without an object are NaN** in every new output. Exclude them (or count them separately) before averaging:
 including them as zeros pulls the mean DJF latitude about 0.7–0.8° south.

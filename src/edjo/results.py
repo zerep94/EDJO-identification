@@ -72,12 +72,43 @@ class EDJOResults:
             self._cache["padded"] = arr
         return self._cache["padded"]
 
-    def _largest_array(self) -> np.ndarray:
-        """``(time, field)`` diagnostics of the largest-mass object of each day; NaN on days without objects."""
-        idx = self.largest_index()
+    def primary_index(self, jump_penalty: float = 0.05, max_gap_days: float = 1.0) -> np.ndarray:
+        """Index (within each day) of the *primary* object: chosen for continuity from day to day rather than by mass
+        alone, so the selection does not flip between the branches of a split jet. -1 on days without objects.
+
+        For each run of consecutive days, the sequence of objects that maximises the sum of
+        ``log(Umass / largest Umass of the day)`` minus ``jump_penalty`` times the latitude changes (degrees) is
+        found by dynamic programming (see :mod:`edjo.selection`). ``jump_penalty=0`` gives :meth:`largest_index`;
+        on days with a single object both are the same.
+        """
+        from .selection import best_path
+
+        key = ("primary_index", float(jump_penalty), float(max_gap_days))
+        if key not in self._cache:
+            self._cache[key] = best_path(self.objects, self.time, jump_penalty, max_gap_days)
+        return self._cache[key]
+
+    def _select(self, idx) -> np.ndarray:
+        """``(time, field)`` diagnostics of the object ``idx[t]`` of each day; NaN where ``idx < 0``."""
         arr = self._padded()[np.arange(len(self)), np.maximum(idx, 0)]
         arr[idx < 0] = np.nan
         return arr
+
+    def _largest_array(self) -> np.ndarray:
+        """``(time, field)`` diagnostics of the largest-mass object of each day; NaN on days without objects."""
+        return self._select(self.largest_index())
+
+    def primary(self, jump_penalty: float = 0.05, max_gap_days: float = 1.0):
+        """Primary object per day as a :class:`pandas.DataFrame`, like :attr:`largest` (see :meth:`primary_index`),
+        with an ``is_largest`` column (True where it is also the largest-mass object)."""
+        import pandas as pd
+
+        idx = self.primary_index(jump_penalty, max_gap_days)
+        df = pd.DataFrame(self._select(idx), columns=list(FIELDS))
+        df.insert(0, "is_largest", (idx == self.largest_index()) & (idx >= 0))
+        df.insert(0, "n_objects", self.n_objects)
+        df.insert(0, "time", self.time)
+        return df
 
     # ---------------------------------------------------------------------------------------------- tabular
     def to_dataframe(self, which: str = "all", include_empty: bool = False):

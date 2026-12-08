@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `EDJOResults.primary(jump_penalty=0.05)` / `primary_index()`: one object per day chosen for continuity, so the
+  selection does not flip between the branches of a split jet. For each run of consecutive days, the sequence that
+  maximises the sum of log(Umass / largest Umass of the day) minus `jump_penalty` x the latitude changes is found
+  by dynamic programming (`edjo.selection.best_path`). `jump_penalty=0` gives `largest`, which is unchanged. On ERA5
+  DJF 1979/80-2019/20 (flood segmentation, 186 days with 2+ objects) it differs from `largest` on 30 days,
+  day-to-day latitude jumps > 20 degrees fall from 27 to 13 and lag-1 autocorrelation rises from 0.90 to 0.93; the
+  latitude distribution is unchanged (mean 46.38 -> 46.50 N, s.d. 6.87 -> 6.88). Most remaining jumps occur when a
+  branch appears or disappears.
+
 ## 2.1.0 (2026-12-08)
 
 **Results change with the default settings.** To get the 2.0.0 (published-code) results, pass
