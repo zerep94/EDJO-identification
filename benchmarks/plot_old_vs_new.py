@@ -6,7 +6,7 @@ output files with the package, re-run on the same ERA5 input::
     python plot_old_vs_new.py OUTDIR
     python plot_old_vs_new.py OUTDIR --era5 U.nc --era5-alt U850.nc --area gridarea.nc --published PREFIX
 
-``PREFIX`` is the published output without ``_lm.npz`` / ``_full.npz``. Part B uses the default settings of the paper
+``PREFIX`` is the published output without ``_lm.npz`` / ``_full.npz``. Part B uses EDJOParams.published(), the settings of the paper
 (60W-0, 15-75N, 850 hPa, U*=8 m/s, L*=1661 km, L_lambda*=20 deg, 61-day Lanczos filter).
 """
 import argparse
@@ -148,7 +148,7 @@ def fig_a2(df, counts, timing, out):
     ax.set_ylim(top=timing.old.max() * 6)
     ax.legend(frameon=False, fontsize=8, loc="upper left")
     ax.set_title("Speed (one core)", loc="left")
-    note(fig, "Synthetic winds, default settings. 0.25° timing from 8 days only.")
+    note(fig, "Synthetic winds; new code with EDJOParams.published() (the settings of the original code). 0.25° timing from 8 days only.")
     fig.tight_layout(rect=(0, 0, 1, 0.96))
     fig.savefig(out)
     plt.close(fig)
