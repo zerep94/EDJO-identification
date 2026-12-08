@@ -17,15 +17,22 @@ from typing import List, Sequence
 import numpy as np
 
 
+def _steps(time, n: int) -> np.ndarray:
+    """Time steps in days between consecutive entries; all 1 when there is no usable time axis."""
+    if time is None:
+        return np.ones(max(n - 1, 0))
+    try:
+        t = np.asarray(time, dtype="datetime64[ns]")
+        return np.diff(t) / np.timedelta64(1, "D")
+    except (TypeError, ValueError):
+        return np.ones(max(n - 1, 0))
+
+
 def _runs(objects: Sequence[list], time, max_gap_days: float) -> List[range]:
     """Runs of consecutive days that have objects; a day without objects or a time step longer than
     ``max_gap_days`` ends a run."""
     n = len(objects)
-    try:
-        t = np.asarray(time, dtype="datetime64[ns]")
-        step = np.diff(t) / np.timedelta64(1, "D")
-    except (TypeError, ValueError):  # no usable time axis: days are consecutive
-        step = np.ones(max(n - 1, 0))
+    step = _steps(time, n)
     runs, start = [], None
     for i in range(n):
         if not objects[i]:

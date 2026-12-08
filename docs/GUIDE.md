@@ -174,6 +174,7 @@ Individual settings can be passed as keywords, e.g. `find_edjos(u, ucrit=10, min
 | `res.all` | pandas DataFrame, one row per object |
 | `res.n_objects` | NumPy array: objects per day |
 | `res.primary(jump_penalty=0.05)` | as `res.largest`, but chosen for continuity: does not flip between the branches of a split jet from day to day (`is_largest` column marks days where it is also the largest) |
+| `res.tracked()` / `res.track_summary()` | objects linked from day to day by footprint overlap: `track_id` per object, and per track its lifetime, mean properties and the track it split from or merged into |
 | `res.objects` | list (one per day) of lists of dicts, one dict per object |
 | `res.to_dataframe("all", include_empty=True)` | as `res.all`, with a row (object = -1) for days without an object |
 | `res.to_xarray()` / `res.to_netcdf(path)` | Dataset with `(time, object)` fields and `largest_*` per-day fields |

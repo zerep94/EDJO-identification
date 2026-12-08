@@ -14,6 +14,7 @@ from skimage.measure import find_contours
 from .constants import EARTH_RADIUS_M as R
 from .grid import default_min_length_km, geodesic_km
 from .params import EDJOParams
+from .tracking import footprint
 
 _S8 = np.ones((3, 3), dtype=bool)  # 8-connectivity: diagonal neighbours count, as in the paper
 
@@ -250,6 +251,7 @@ def detect_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
             seed_lon=float(ctx.lon[cols[k]]),
             ucrit=ucrit,
             touches_boundary=bool(r0 == 0 or c0 == 0 or sl[0].stop == nlat or sl[1].stop == nlon),
+            footprint=footprint(r0, c0, m),  # grid cells of the object, for tracking
         )
         out.append(mom)
     return out
