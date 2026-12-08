@@ -14,8 +14,8 @@ small (about 1% of length-check decisions). The largest *methodological* caveat 
 in map (angular) coordinates, which shrinks the apparent tilt of high-latitude jets. That is a defensible definition
 but it should be stated, because it creates a latitude dependence in α that is geometric rather than physical.
 
-The package's defaults apply the corrections C3, C5 and M1 (the method as the paper describes it, with distances on
-the sphere). `EDJOParams.published()` turns them off and reproduces the published code exactly, so published numbers
+The package's defaults apply the corrections C3 and C5 (the method as the paper describes it). M1 stays opt-in:
+true-distance moments can turn the major axis of broad high-latitude objects meridional. `EDJOParams.published()` turns them off and reproduces the published code exactly, so published numbers
 stay reproducible.
 
 ## Summary
@@ -31,7 +31,7 @@ stay reproducible.
 | C4 | Length check depends on latitude ordering of the input | None (ERA5) | Low–medium (CMIP) | Fixed (input re-ordered) |
 | C5 | Length and zonal-extent tests are strict (`>`), paper says `≥` | Low (+3% objects at 2°) | Low | `inclusive_thresholds=True` (default) |
 | C6 | Degenerate-tilt branch returns radians | Negligible | Negligible | Fixed (NaN) |
-| M1 | Tilt and axis lengths measured in map coordinates | Medium (interpretation) | Medium | `physical_metric=True` (default) |
+| M1 | Tilt and axis lengths measured in map coordinates | Medium (interpretation) | Medium | `physical_metric=True` (opt-in) |
 | M2 | Objects truncated at the domain edge | Medium | Medium | `touches_boundary` flag |
 | M3 | Thresholds tied to domain and grid | Low | Medium | `min_length_km="auto"`; regrid advice |
 | M4 | Filter details | Negligible | Low | Documented |

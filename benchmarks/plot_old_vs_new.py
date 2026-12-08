@@ -176,7 +176,7 @@ def run_era5(u_path, alt_path, area_path):
     runs["geodesic length"] = edjo.find_edjos(u, area=area, lowpass_filter=True, params=pub, length_method="geodesic")
     runs["zonal ≥ (paper text)"] = edjo.find_edjos(u, area=area, lowpass_filter=True, params=pub, inclusive_thresholds=True)
     runs["physical metric"] = edjo.find_edjos(u, area=area, lowpass_filter=True, params=pub, physical_metric=True)
-    runs["new default (all three)"] = edjo.find_edjos(u, area=area, lowpass_filter=True)
+    runs["new default"] = edjo.find_edjos(u, area=area, lowpass_filter=True)
     if alt_path:
         runs["new, U850.nc input"] = edjo.find_edjos(edjo.open_wind(alt_path, **kw).load(), area=area,
                                                      lowpass_filter=True, params=pub)
@@ -269,7 +269,7 @@ def fig_b3(runs, out):
     base = largest(runs["new"])
     m = djf_mask(base.time)
     opts = [("geodesic length", BLUE), ("zonal ≥ (paper text)", ORANGE), ("physical metric", AQUA),
-            ("new default (all three)", INK)]
+            ("new default", INK)]
     fig, axes = plt.subplots(1, 4, figsize=(13, 3.8))
     for ax, k in zip(axes[:3], ["phibar", "alpha", "major"]):
         key = FIELDS[k][0]
@@ -298,8 +298,8 @@ def fig_b3(runs, out):
     ax.set_xlabel("EDJOs per day")
     ax.set_ylabel("% of days (log)")
     ax.set_title("Objects per day", loc="left")
-    note(fig, "ERA5 DJF 1979/80–2019/20: the published code (EDJOParams.published()), each correction on its own, and "
-              "the new default, which applies all three (docs/METHODOLOGY_REVIEW.md).")
+    note(fig, "ERA5 DJF 1979/80–2019/20: the published code (EDJOParams.published()), each option on its own, and the "
+              "new default = geodesic length + ≥ tests (docs/METHODOLOGY_REVIEW.md).")
     fig.tight_layout(rect=(0, 0.08, 1, 0.94))
     fig.savefig(out)
     plt.close(fig)

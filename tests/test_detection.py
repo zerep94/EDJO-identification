@@ -101,7 +101,7 @@ def test_zonal_inclusive_deprecated_alias():
 
 def test_defaults_and_published_preset():
     d, p = edjo.EDJOParams(), edjo.EDJOParams.published()
-    assert (d.inclusive_thresholds, d.length_method, d.physical_metric) == (True, "geodesic", True)
+    assert (d.inclusive_thresholds, d.length_method, d.physical_metric) == (True, "geodesic", False)
     assert (p.inclusive_thresholds, p.length_method, p.physical_metric) == (False, "legacy", False)
     assert edjo.EDJOParams.published(ucrit=10).ucrit == 10
 
@@ -117,7 +117,7 @@ def test_physical_metric_recovers_true_tilt(lat_c):
     kw = dict(min_length_km=0, min_zonal_extent_deg=0)
     phys = edjo.find_edjos(f, lat, lon, physical_metric=True, **kw).largest.alpha[0]
     ang = edjo.find_edjos(f, lat, lon, physical_metric=False, **kw).largest.alpha[0]
-    assert edjo.find_edjos(f, lat, lon, **kw).largest.alpha[0] == phys  # on by default
+    assert edjo.find_edjos(f, lat, lon, **kw).largest.alpha[0] == ang  # off by default
     assert abs(phys - 20) < 1
     assert abs(ang - np.degrees(np.arctan(np.tan(t) * c))) < 1
 

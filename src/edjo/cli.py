@@ -39,7 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="require L > L* and zonal extent > L*_lambda, as the published code did (default: >=, as in the paper)")
     p.add_argument("--zonal-inclusive", action="store_true", help=argparse.SUPPRESS)  # deprecated: now the default
     p.add_argument("--physical-metric", action=argparse.BooleanOptionalAction, default=None,
-                   help="scale east-west distances by cos(lat) in the moments (default on; --no-physical-metric: off)")
+                   help="scale east-west distances by cos(lat) in the moments (default off; not recommended for tilt)")
     p.add_argument("-j", "--jobs", type=int, default=1, help="worker processes (-1 = all cores, -2 = all but one)")
     p.add_argument("-V", "--version", action="store_true", help="print the version and exit")
     return p

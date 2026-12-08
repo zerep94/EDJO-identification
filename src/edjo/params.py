@@ -10,11 +10,10 @@ from typing import Optional, Union
 class EDJOParams:
     """Parameters of the algorithm of Perez et al. (2024), Weather Clim. Dyn., 5, 1061-1078.
 
-    The defaults follow the method as described in the paper, with distances measured on the sphere: an object is
-    kept if its length is at least L* *and* its zonal extent is at least L*_lambda; the length is measured along the
-    major axis through the wind-weighted centre of mass (``length_method="geodesic"``); and the moments scale
-    east-west distances by cos(latitude) (``physical_metric=True``), so the tilt, the axis lengths and the direction
-    the length is measured in are true directions and distances.
+    The defaults follow the method as described in the paper: an object is kept if its length is at least L* *and*
+    its zonal extent is at least L*_lambda, and the length is the great-circle distance (km) along the major axis
+    through the wind-weighted centre of mass (``length_method="geodesic"``). Tilt and axes come from moments on the
+    latitude/longitude map, as in the paper.
 
     :meth:`published` returns the parameters that reproduce the published code (Perez et al. 2024) exactly: strict
     thresholds, the code's pixel-based length, and moments on the latitude/longitude map. Use it to compare with
@@ -44,10 +43,12 @@ class EDJOParams:
         * ``"legacy"`` - bit-compatible with the published code (line through the unweighted pixel centroid along
           the pixel-space orientation, with its pixel-to-coordinate conversion).
     physical_metric : bool
-        ``True`` (default): east-west distances are scaled by cos(latitude) in the moments, so tilt, axis lengths
-        and (with ``length_method="geodesic"``) the direction the length is measured in are those on the sphere.
-        ``False`` (published code): moments in angular (lon, lat) coordinates, i.e. as seen on a lat/lon map, where
-        one degree of longitude counts as far as one degree of latitude.
+        ``False`` (default, paper): moments in angular (lon, lat) coordinates, i.e. as seen on a lat/lon map, where
+        one degree of longitude counts as far as one degree of latitude. The tilt is then the angle of the jet on
+        the map. ``True``: east-west distances are scaled by cos(latitude), so tilt and axis lengths are those on
+        the sphere. Not recommended for jets: at high latitude a broad or curved object that is long in longitude can
+        be shorter east-west than north-south in true distance, and its major axis then turns meridional (e.g. ERA5
+        1998-02-13, 59.7N: tilt -81 instead of -19 degrees), which also turns the line the length is measured along.
     """
 
     ucrit: Union[float, str] = 8.0
@@ -55,7 +56,7 @@ class EDJOParams:
     min_zonal_extent_deg: float = 20.0
     inclusive_thresholds: bool = True
     length_method: str = "geodesic"
-    physical_metric: bool = True
+    physical_metric: bool = False
     zonal_inclusive: Optional[bool] = None
 
     @classmethod

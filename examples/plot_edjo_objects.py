@@ -1,8 +1,8 @@
 """Maps of individual EDJOs, comparing the published code with the package's default method.
 
 Left: ``EDJOParams.published()`` - the published code (pixel-based length, moments on the lat/lon map, strict
-thresholds). Right: ``EDJOParams()`` - the paper's method with distances on the sphere (length along the moment major
-axis through the wind-weighted centre, east-west distances scaled by cos(latitude), L >= L* and Llambda >= Llambda*).
+thresholds). Right: ``EDJOParams()`` - the paper's method (great-circle length along the moment major axis through the
+wind-weighted centre, L >= L* and Llambda >= Llambda*).
 
 For each day: filtered U850, the 8 m/s contour, every candidate object's outline (solid = accepted, dashed =
 rejected), the wind-weighted centre of mass, the major and minor axes from the moments, and the line and end points
@@ -36,7 +36,7 @@ BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, INK2, SURFACE = "#191919", "#666666", "#ffffff"
 PANELS = [  # (key, parameters, length method whose geometry is drawn, title)
     ("published", edjo.EDJOParams.published(), "legacy", "Published code: EDJOParams.published()"),
-    ("new", edjo.EDJOParams(), "geodesic", "New default: EDJOParams() (geodesic length, cos φ metric, ≥ tests)"),
+    ("new", edjo.EDJOParams(), "geodesic", "New default: EDJOParams() (geodesic length, ≥ tests)"),
 ]
 plt.rcParams.update({"font.size": 8.5, "axes.titlesize": 9.5, "text.color": INK, "savefig.dpi": 200,
                      "savefig.bbox": "tight", "figure.facecolor": SURFACE})

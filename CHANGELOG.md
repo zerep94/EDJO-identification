@@ -3,18 +3,18 @@
 ## Unreleased
 
 ### Changed (results)
-- **New defaults: the method as described in the paper, with distances on the sphere.** An object is kept if
-  L ≥ L* and Lλ ≥ L*λ (`inclusive_thresholds=True`; the published code used `>` for both), L is measured along the
-  moment-based major axis through the wind-weighted centre of mass (`length_method="geodesic"`), and the moments scale
-  east-west distances by cos(latitude) (`physical_metric=True`), so tilt, axis lengths and the direction L is measured
-  in are true ones. On ERA5 DJF 1979/80-2019/20 the object count changes on 108 of 3701 days, the mean tilt goes from
-  8.0 to 13.9 degrees and the mean major axis from 5073 to 3564 km; latitude, strength and mass change by under 0.2%.
+- **New defaults: the method as described in the paper.** An object is kept if L ≥ L* and Lλ ≥ L*λ
+  (`inclusive_thresholds=True`; the published code used `>` for both), and L is the great-circle distance along the
+  moment-based major axis through the wind-weighted centre of mass (`length_method="geodesic"`). Tilt and axes are
+  still taken on the latitude/longitude map (`physical_metric=False`): true-distance moments turn the major axis of
+  broad high-latitude objects meridional. On ERA5 DJF 1979/80-2019/20 the object count changes on 79 of 3701 days
+  (no-EDJO days 1.68% -> 1.57%, two or more 4.86% -> 5.03%); mean latitude 46.53 -> 46.38 N, tilt 7.96 -> 8.03 degrees.
 - `EDJOParams.published()` (CLI `--published`) reproduces the published code exactly; it matches the published ERA5
   files on all 22586 days.
 
 ### Added
 - `inclusive_thresholds` replaces `zonal_inclusive` (still accepted, with a `DeprecationWarning`) and also covers the
-  length test. CLI: `--strict-thresholds`, `--no-physical-metric`.
+  length test. CLI: `--strict-thresholds`, `--physical-metric`.
 - `edjo.object_geometry(u, lat, lon)`: outline, axes and length end points of every candidate object, for plotting.
 - MIT licence (`LICENSE`), declared in the package metadata, `CITATION.cff` and the conda recipe.
 

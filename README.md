@@ -63,10 +63,10 @@ edjo --help
 
 ## Parameters
 
-The defaults follow the method as the paper describes it, with distances measured on the sphere: an object is kept
-if L ≥ L* **and** Lλ ≥ L*λ; L is measured along the major axis through the wind-weighted centre of mass; and
-east-west distances are scaled by cos(latitude) in the moments, so tilt, axis lengths and the direction L is measured
-in are true ones. `params=edjo.EDJOParams.published()` (CLI `--published`) reproduces the published code exactly.
+The defaults follow the method as the paper describes it: an object is kept if L ≥ L* **and** Lλ ≥ L*λ, and L is the
+great-circle distance (km) along the major axis through the wind-weighted centre of mass. Tilt and axes come from
+moments on the latitude/longitude map, as in the paper. `params=edjo.EDJOParams.published()` (CLI `--published`)
+reproduces the published code exactly.
 
 | Argument | Default | Meaning |
 |---|---|---|
@@ -75,7 +75,7 @@ in are true ones. `params=edjo.EDJOParams.published()` (CLI `--published`) repro
 | `min_zonal_extent_deg` | `20` | Minimum longitudinal extent L*λ |
 | `inclusive_thresholds` | `True` | L ≥ L* and Lλ ≥ L*λ (paper). `False`: `>` for both, as the published code |
 | `length_method` | `"geodesic"` | L as the paper describes it. `"legacy"`: the published code's pixel-based length |
-| `physical_metric` | `True` | Moments on the sphere (cos φ). `False`: on the lat/lon map, as the published code |
+| `physical_metric` | `False` | `True` takes the moments on the sphere (cos φ); this can turn broad high-latitude objects meridional, so it is not recommended for tilt |
 | `lowpass_filter` | `False` | 61-day Lanczos filter with a 10-day cut-off |
 | `n_jobs` | `1` | Worker processes; `-1` uses every core, `-2` all but one |
 
@@ -120,20 +120,19 @@ res = edjo.find_edjos(u, lowpass_filter=True, params=edjo.EDJOParams.published()
 res.to_legacy_npz("ERA5_19592020_diagnostics_Ucrit8")
 ```
 
-or `edjo ... --filter --published`. The defaults differ from the published code in three ways (ERA5, DJF
-1979/80–2019/20, 3701 days):
+or `edjo ... --filter --published`. The defaults differ from the published code in the length measurement and the
+two `≥` tests (ERA5, DJF 1979/80–2019/20, 3701 days):
 
 | | Published code | Default |
 |---|---|---|
-| Days with no EDJO / one / two or more | 1.68% / 93.46% / 4.86% | 1.30% / 92.43% / 6.27% |
-| Days whose object count differs | — | 108 |
-| Mean latitude (largest object) | 46.53°N | 46.47°N |
-| Mean tilt (sd) | 7.96° (10.80°) | 13.91° (19.14°) |
-| Mean major / minor axis | 5073 / 1631 km | 3564 / 1577 km |
-| r(latitude, tilt) | 0.21 | 0.27 |
+| Days with no EDJO / one / two or more | 1.68% / 93.46% / 4.86% | 1.57% / 93.41% / 5.03% |
+| Days whose object count differs | — | 79 |
+| Mean latitude (largest object) | 46.53°N | 46.38°N |
+| Mean tilt (sd) | 7.96° (10.80°) | 8.03° (11.03°) |
+| Mean length | 4252 km | 4210 km |
+| r(latitude, tilt) | 0.21 | 0.21 |
 
-Latitude, strength and mass change by under 0.2%. The tilt and axis lengths change because they are measured on the
-sphere rather than on the latitude/longitude map.
+Strength, mass and axis lengths change by under 0.2%.
 
 Pass the grid-area field you used originally (`area=...`, or `--area gridarea.nc`) to match to the last digit;
 otherwise cell areas are computed analytically, which differs by a fraction of a percent at most.
