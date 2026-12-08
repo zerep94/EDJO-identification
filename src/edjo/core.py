@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from typing import Optional, Sequence
 
 import numpy as np
 
-from .detect import GridContext, detect_day
+from .detect import GridContext, describe_day, detect_day
 from .filtering import filter_margin, lowpass
 from .grid import canonicalise, grid_cell_area
 from .params import EDJOParams
@@ -70,8 +71,6 @@ def find_edjos(
     if params is None:
         params = EDJOParams(**param_kwargs)
     elif param_kwargs:
-        from dataclasses import replace
-
         params = replace(params, **param_kwargs)
     if not isinstance(params.ucrit, str) and params.ucrit <= 0:
         raise ValueError("ucrit must be positive: the moments use the wind as a (positive) mass density.")
@@ -117,6 +116,28 @@ def find_edjos(
             parts = ex.map(_run_chunk, [(u[c], ctx) for c in chunks if len(c)])
         objects = [o for part in parts for o in part]
     return EDJOResults(objects=objects, time=time, params=params, lat=lat, lon=lon, min_length_km=ctx.min_length)
+
+
+def object_geometry(u, lat=None, lon=None, area=None, params: Optional[EDJOParams] = None, **param_kwargs) -> dict:
+    """Outline, axes and length end points of every candidate object in ONE 2-D wind field, for plotting.
+
+    Takes the same inputs as :func:`find_edjos` (no time filtering: pass an already filtered day). Returns
+    ``{"lat", "lon", "min_length_km", "objects"}`` where ``objects`` is the list from
+    :func:`edjo.detect.describe_day`: accepted and rejected objects, each with the geometry of both the ``"legacy"``
+    (published code) and ``"geodesic"`` (paper text) length methods.
+    """
+    u, lat, lon, _, area = _unpack(u, lat, lon, None, area)
+    u = np.squeeze(u)
+    if u.ndim != 2:
+        raise ValueError(f"object_geometry takes one 2-D (lat, lon) field; got shape {u.shape}.")
+    params = replace(params, **param_kwargs) if params is not None else EDJOParams(**param_kwargs)
+    if area is None:
+        lat, lon, u = canonicalise(lat, lon, u)
+        area = grid_cell_area(lat, lon)
+    else:
+        lat, lon, u, area = canonicalise(lat, lon, u, np.asarray(area, dtype=np.float64))
+    ctx = GridContext(lat, lon, area, params)
+    return dict(lat=lat, lon=lon, min_length_km=ctx.min_length, objects=describe_day(np.asarray(u, dtype=np.float64), ctx))
 
 
 def _resolve_n_jobs(n_jobs) -> int:

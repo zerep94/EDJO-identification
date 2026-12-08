@@ -93,11 +93,19 @@ def _moments(rows, cols, F, ctx: GridContext) -> dict:
 # --------------------------------------------------------------------------------------------------------------
 # length of an object (paper Sect. 2.2, step 3)
 # --------------------------------------------------------------------------------------------------------------
-def _legacy_length(rows, cols, mask_crop, r0, c0, ctx: GridContext) -> float:
+def _to_latlon(row_idx, col_idx, ctx: GridContext):
+    """Fractional full-grid (row, col) indices -> true (lat, lon)."""
+    return np.interp(row_idx, ctx._idx_lat, ctx._lat_ext), np.interp(col_idx, ctx._idx_lon, ctx._lon_ext)
+
+
+def _legacy_length(rows, cols, mask_crop, r0, c0, ctx: GridContext, geom=None) -> float:
     """Bit-compatible re-implementation of ``EDJregion.length`` from the published code.
 
     Kept so that published numbers can be reproduced exactly. Its differences from the paper's description are
-    documented in docs/METHODOLOGY_REVIEW.md (issues L1-L4).
+    documented in docs/METHODOLOGY_REVIEW.md (issues L1-L4). If ``geom`` is a dict it is filled with what the
+    calculation used, in true (lat, lon): the unweighted centroid, the sampled line, the outline, the two end points
+    where the line leaves the outline (``ends_true``) and the positions the published code converted them to and
+    measured between (``ends_used``).
     """
     n = rows.size
     yc, xc = rows.mean(), cols.mean()  # scikit-image ``centroid``: unweighted, in pixel space
@@ -115,6 +123,8 @@ def _legacy_length(rows, cols, mask_crop, r0, c0, ctx: GridContext) -> float:
     x0, y0 = xc + 1, yc + 1  # the original's "shift centre by 1 to account for padding"
     x2 = x0 - np.sin(orientation) * 0.5 * major
     y2 = y0 - np.cos(orientation) * 0.5 * major
+    if geom is not None:  # padded full-array pixels -> full-grid index: subtract 1
+        geom["centroid"] = _to_latlon(yc, xc, ctx)
     if x2 == x0:  # vertical axis: the original's interpolation produced NaNs and hence a length of 0
         return 0.0
     (xl, yl), (xh, yh) = sorted([(x0, y0), (x2, y2)])
@@ -124,6 +134,9 @@ def _legacy_length(rows, cols, mask_crop, r0, c0, ctx: GridContext) -> float:
     if len(co) < 3:
         return 0.0
     poly = Polygon(np.column_stack([co[:, 1] + c0, co[:, 0] + r0]))  # crop -> padded full-array pixels
+    if geom is not None:
+        geom["line"] = _to_latlon(ys - 1, xs - 1, ctx)
+        geom["outline"] = _to_latlon(co[:, 0] + r0 - 1, co[:, 1] + c0 - 1, ctx)
     shapely.prepare(poly)  # spatial index for the 1000 point tests below; same result, ~2x faster at 0.25 deg
     inside = np.flatnonzero(shapely.intersects_xy(poly, xs, ys))
     if inside.size == 0:
@@ -131,12 +144,18 @@ def _legacy_length(rows, cols, mask_crop, r0, c0, ctx: GridContext) -> float:
     i0, i1 = inside[0], inside[-1]
     lon0, lat0 = ctx._dlon * xs[i0] - ctx._lon0, ctx._lat0 - ctx._dlat * ys[i0]
     lon1, lat1 = ctx._dlon * xs[i1] - ctx._lon0, ctx._lat0 - ctx._dlat * ys[i1]
+    if geom is not None:
+        geom["ends_true"] = _to_latlon(ys[[i0, i1]] - 1, xs[[i0, i1]] - 1, ctx)
+        geom["ends_used"] = (np.array([lat0, lat1]), np.array([lon0, lon1]))
     return geodesic_km(lat0, lon0, lat1, lon1)
 
 
-def _geodesic_length(mask_crop, r0, c0, mom, ctx: GridContext) -> float:
+def _geodesic_length(mask_crop, r0, c0, mom, ctx: GridContext, geom=None) -> float:
     """Length along the moment-based major axis through the wind-weighted centre of mass, as described in the
-    paper, with the object outline at the cell edges and true grid coordinates."""
+    paper, with the object outline at the cell edges and true grid coordinates. If ``geom`` is a dict it is filled
+    with the centroid, the outline polygons and the two end points, all as (lat, lon)."""
+    if geom is not None:
+        geom["centroid"] = (mom["phibar"], mom["lambdabar"])
     if np.isnan(mom["alpha"]):
         return 0.0
     polys = []
@@ -150,6 +169,8 @@ def _geodesic_length(mask_crop, r0, c0, mom, ctx: GridContext) -> float:
     if not polys:
         return 0.0
     poly = unary_union(polys)
+    if geom is not None:
+        geom["outline"] = [(np.asarray(g.exterior.xy[1]), np.asarray(g.exterior.xy[0])) for g in getattr(poly, "geoms", [poly])]
     alpha = np.radians(mom["alpha"])
     d = np.array([np.cos(alpha), np.sin(alpha)])  # major-axis direction in (lon, lat) degree space
     if ctx.params.physical_metric:
@@ -163,6 +184,8 @@ def _geodesic_length(mask_crop, r0, c0, mom, ctx: GridContext) -> float:
     pts = shapely.get_coordinates(inter)
     t = (pts - c) @ d
     p0, p1 = pts[np.argmin(t)], pts[np.argmax(t)]
+    if geom is not None:
+        geom["ends_true"] = geom["ends_used"] = (np.array([p0[1], p1[1]]), np.array([p0[0], p1[0]]))
     return geodesic_km(p0[1], p0[0], p1[1], p1[0])
 
 
@@ -229,4 +252,52 @@ def detect_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
             touches_boundary=bool(r0 == 0 or c0 == 0 or sl[0].stop == nlat or sl[1].stop == nlon),
         )
         out.append(mom)
+    return out
+
+
+def _zonal_ok(zonal, p) -> bool:
+    return zonal > p.min_zonal_extent_deg or (zonal == p.min_zonal_extent_deg and p.zonal_inclusive)
+
+
+def describe_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
+    """Every candidate object of one day (a component of ``U >= U*`` with a point above ``U*``), accepted or not,
+    with the geometry of both length methods. For plotting and for comparing the methods; :func:`detect_day` is the
+    algorithm itself.
+
+    Each dict holds ``mask`` (full-grid bool), the moment diagnostics, ``zonal_extent_deg``, ``axes`` (major/minor
+    axis direction in (lon, lat) degrees and length in km), and for ``"legacy"`` and ``"geodesic"`` the length,
+    geometry (see :func:`_legacy_length` / :func:`_geodesic_length`) and ``accepted`` under the other parameters.
+    """
+    p = ctx.params
+    ucrit = float(np.mean(F[F > 0])) if p.ucrit == "daily_mean" else float(p.ucrit)
+    with np.errstate(invalid="ignore"):
+        mask = F >= ucrit
+    lab, _ = ndimage.label(mask, structure=_S8)
+    out = []
+    for j, sl in enumerate(ndimage.find_objects(lab)):
+        m = lab[sl] == (j + 1)
+        vmax = float(F[sl][m].max())
+        if not vmax > ucrit:
+            continue
+        r0, c0 = sl[0].start, sl[1].start
+        rr, cc = np.nonzero(m)
+        rows, cols = rr + r0, cc + c0
+        mom = _moments(rows, cols, F, ctx)
+        zonal = float(ctx.lon[sl[1].stop - 1] - ctx.lon[c0])
+        full = np.zeros(F.shape, bool)
+        full[rows, cols] = True
+        a = np.radians(mom["alpha"]) if np.isfinite(mom["alpha"]) else 0.0
+        obj = dict(mom, mask=full, vmax=vmax, ucrit=ucrit, zonal_extent_deg=zonal,
+                   axes=dict(major_dir=(np.cos(a), np.sin(a)), minor_dir=(-np.sin(a), np.cos(a)),
+                             major_km=mom["major_axis_length"], minor_km=mom["minor_axis_length"]))
+        for method in ("legacy", "geodesic"):
+            g = {}
+            if method == "legacy":
+                length = _legacy_length(rows, cols, m, r0, c0, ctx, geom=g)
+            else:
+                length = _geodesic_length(m, r0, c0, mom, ctx, geom=g)
+            obj[method] = dict(length_km=float(length), geometry=g,
+                               accepted=bool(_zonal_ok(zonal, p) and length > ctx.min_length))
+        out.append(obj)
+    out.sort(key=lambda o: -o["vmax"])
     return out

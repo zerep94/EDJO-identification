@@ -19,7 +19,7 @@ try:
 except PackageNotFoundError:  # running from a source checkout
     __version__ = "0+unknown"
 
-from .core import find_edjos
+from .core import find_edjos, object_geometry
 from .filtering import lanczos_weights, lowpass
 from .grid import default_min_length_km, grid_cell_area
 from .io import open_wind
@@ -27,6 +27,6 @@ from .params import EDJOParams
 from .results import EDJOResults
 
 __all__ = [
-    "find_edjos", "EDJOParams", "EDJOResults", "open_wind", "lowpass", "lanczos_weights",
+    "find_edjos", "object_geometry", "EDJOParams", "EDJOResults", "open_wind", "lowpass", "lanczos_weights",
     "grid_cell_area", "default_min_length_km", "__version__",
 ]

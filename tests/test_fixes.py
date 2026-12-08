@@ -129,3 +129,24 @@ def test_largest_and_xarray_consistent_with_objects():
             assert ds.phibar.values[t, len(objs) - 1] == objs[-1]["phibar"]
         else:
             assert np.isnan(ds.largest_phibar.values[t]) and np.isnan(r.largest.phibar[t])
+
+
+@pytest.mark.parametrize("method", ["legacy", "geodesic"])
+def test_object_geometry_consistent_with_find_edjos(method):
+    """The geometry used for plotting comes from the same code as the detection: same objects, same lengths, and
+    the end points reproduce the length."""
+    from conftest import random_winds
+
+    lat, lon = make_grid(2.0)
+    w = random_winds(40, lat, lon, seed=12)
+    res = edjo.find_edjos(w, lat, lon, length_method=method)
+    for t in range(len(w)):
+        g = edjo.object_geometry(w[t], lat, lon, length_method=method)
+        acc = [o for o in g["objects"] if o[method]["accepted"]]
+        assert len(acc) == res.n_objects[t]
+        for o, r in zip(acc, res.objects[t], strict=True):
+            assert o["phibar"] == r["phibar"] and o[method]["length_km"] == r["length_km"]
+            ends = o[method]["geometry"].get("ends_used")
+            if ends is not None:
+                (la0, la1), (lo0, lo1) = ends
+                assert edjo.grid.geodesic_km(la0, lo0, la1, lo1) == pytest.approx(r["length_km"], rel=1e-12)
