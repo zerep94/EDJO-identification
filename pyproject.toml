@@ -40,7 +40,7 @@ dev = ["pytest>=7", "geopy>=2.3", "build", "twine", "ruff"]
 edjo = "edjo.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/scjpleeds/EDJO-identification"
+Homepage = "https://github.com/zerep94/EDJO-identification"
 Paper = "https://doi.org/10.5194/wcd-5-1061-2024"
 Archive = "https://doi.org/10.5281/zenodo.12749978"
 

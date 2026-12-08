@@ -10,7 +10,7 @@ version: 2.1.0
 date-released: 2026-12-08
 license: MIT
 doi: 10.5281/zenodo.12749978
-repository-code: "https://github.com/scjpleeds/EDJO-identification"
+repository-code: "https://github.com/zerep94/EDJO-identification"
 preferred-citation:
   type: article
   title: "A new characterisation of the North Atlantic eddy-driven jet using two-dimensional moment analysis"

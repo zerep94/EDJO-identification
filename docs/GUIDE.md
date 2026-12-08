@@ -15,26 +15,22 @@ repository or from a local copy.
 ```bash
 python -m venv edjo-env               # or use an existing conda/virtual environment
 source edjo-env/bin/activate          # Windows: edjo-env\Scripts\activate
-pip install "git+https://github.com/scjpleeds/EDJO-identification.git@<branch>"
+pip install "git+https://github.com/zerep94/EDJO-identification.git"
 ```
-
-Replace `<branch>` with the branch that holds the package (for example `package`).
 
 ### Option B: a local copy (to read or change the code)
 
 ```bash
-git clone https://github.com/scjpleeds/EDJO-identification.git
+git clone https://github.com/zerep94/EDJO-identification.git
 cd EDJO-identification
-git checkout <branch>
 pip install -e ".[test]"              # -e: edits to the code take effect without reinstalling
 ```
 
 ### Option C: a conda environment with everything
 
 ```bash
-git clone https://github.com/scjpleeds/EDJO-identification.git
+git clone https://github.com/zerep94/EDJO-identification.git
 cd EDJO-identification
-git checkout <branch>
 conda env create -f environment.yml   # NumPy, SciPy, xarray, netCDF4, Iris, pytest, and edjo itself (editable)
 conda activate edjo
 ```

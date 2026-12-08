@@ -50,16 +50,16 @@ test:
     - pytest
 
 about:
-  home: https://github.com/scjpleeds/EDJO-identification
+  home: https://github.com/zerep94/EDJO-identification
   summary: Eddy-Driven Jet Object identification and 2-D moment diagnostics of the eddy-driven jet
   description: |
     Identifies eddy-driven jet objects in daily 850 hPa zonal wind and characterises their latitude,
     tilt and strength with two-dimensional moment analysis (Perez et al. 2024, Weather Clim. Dynam.).
   license: MIT
   license_file: LICENSE
-  doc_url: https://github.com/scjpleeds/EDJO-identification#readme
-  dev_url: https://github.com/scjpleeds/EDJO-identification
+  doc_url: https://github.com/zerep94/EDJO-identification#readme
+  dev_url: https://github.com/zerep94/EDJO-identification
 
 extra:
   recipe-maintainers:
-    - scjpleeds
+    - zerep94

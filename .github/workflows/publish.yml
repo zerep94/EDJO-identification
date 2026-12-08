@@ -1,6 +1,6 @@
 # Publishes to PyPI when a GitHub release is published, using PyPI "trusted publishing" (no API token needed).
 # One-time setup on pypi.org: Account -> Publishing -> add a pending publisher with
-#   project: edjo, owner: scjpleeds, repository: EDJO-identification, workflow: publish.yml, environment: pypi
+#   project: edjo, owner: zerep94, repository: EDJO-identification, workflow: publish.yml, environment: pypi
 name: publish
 on:
   release:
