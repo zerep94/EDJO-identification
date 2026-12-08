@@ -54,12 +54,19 @@ def load(path):
     df = pd.DataFrame({v: ds[f"largest_{v}"].values[keep] * VARS[v][2] for v in VARS}, index=t[keep])
     df["n_objects"] = ds.n_objects.values[keep]
     df["winter"] = winter[keep]
+    a = ds.attrs
+    published = a.get("param_length_method") == "legacy" and a.get("param_physical_metric") == "False"
+    df.attrs["settings"] = ("published code, EDJOParams.published()" if published
+                            else f"edjo defaults: length_method={a.get('param_length_method')}, "
+                                 f"physical_metric={a.get('param_physical_metric')}, "
+                                 f"inclusive_thresholds={a.get('param_inclusive_thresholds')}")
     return df
 
 
 def subtitle(fig, df, extra=""):
     fig.text(0.01, 0.995, f"ERA5 U850, DJF {FIRST - 1}/{str(FIRST)[2:]}–{LAST - 1}/{str(LAST)[2:]} ({len(df)} days), "
-             f"largest-mass EDJO per day; days without an EDJO ({(df.n_objects == 0).sum()}) omitted{extra}",
+             f"largest-mass EDJO per day; days without an EDJO ({(df.n_objects == 0).sum()}) omitted{extra}\n"
+             f"Settings: {df.attrs['settings']}",
              ha="left", va="top", color=INK2, fontsize=8)
 
 

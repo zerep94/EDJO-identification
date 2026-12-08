@@ -176,6 +176,7 @@ def run_era5(u_path, alt_path, area_path):
     runs["geodesic length"] = edjo.find_edjos(u, area=area, lowpass_filter=True, params=pub, length_method="geodesic")
     runs["zonal ≥ (paper text)"] = edjo.find_edjos(u, area=area, lowpass_filter=True, params=pub, inclusive_thresholds=True)
     runs["physical metric"] = edjo.find_edjos(u, area=area, lowpass_filter=True, params=pub, physical_metric=True)
+    runs["new default (all three)"] = edjo.find_edjos(u, area=area, lowpass_filter=True)
     if alt_path:
         runs["new, U850.nc input"] = edjo.find_edjos(edjo.open_wind(alt_path, **kw).load(), area=area,
                                                      lowpass_filter=True, params=pub)
@@ -241,7 +242,7 @@ def fig_b2(old, runs, out):
         a, b = old[k].values[m] * sc, new[k].values[m] * sc
         bins = np.linspace(np.nanpercentile(a, 0.2), np.nanpercentile(a, 99.8), 40)
         ax.hist(a, bins=bins, color=ORANGE, alpha=0.55, label="published (original code)")
-        ax.hist(b, bins=bins, histtype="step", color=BLUE, lw=2, label="new code")
+        ax.hist(b, bins=bins, histtype="step", color=BLUE, lw=2, label="new code, EDJOParams.published()")
         ax.set_title(label, loc="left")
         ax.set_xlabel(units)
         ax.text(0.98, 0.96, f"mean old {np.nanmean(a):.4g}\nmean new {np.nanmean(b):.4g}", transform=ax.transAxes,
@@ -267,37 +268,38 @@ def fig_b2(old, runs, out):
 def fig_b3(runs, out):
     base = largest(runs["new"])
     m = djf_mask(base.time)
-    opts = [("geodesic length", BLUE), ("zonal ≥ (paper text)", ORANGE), ("physical metric", AQUA)]
+    opts = [("geodesic length", BLUE), ("zonal ≥ (paper text)", ORANGE), ("physical metric", AQUA),
+            ("new default (all three)", INK)]
     fig, axes = plt.subplots(1, 4, figsize=(13, 3.8))
     for ax, k in zip(axes[:3], ["phibar", "alpha", "major"]):
         key = FIELDS[k][0]
         a = base[key].values[m] * FIELDS[k][3]
         every = np.concatenate([a] + [largest(runs[n])[key].values[m] * FIELDS[k][3] for n, _ in opts])
         bins = np.linspace(np.nanpercentile(every, 0.3), np.nanpercentile(every, 99.7), 35)
-        ax.hist(a, bins=bins, color=INK2, alpha=0.3, label="default (= published)")
+        ax.hist(a, bins=bins, color=INK2, alpha=0.3, label="published code")
         for name, col in opts:
-            ax.hist(largest(runs[name])[key].values[m] * FIELDS[k][3], bins=bins, histtype="step", lw=1.8, color=col,
-                    label=name)
+            ax.hist(largest(runs[name])[key].values[m] * FIELDS[k][3], bins=bins, histtype="step",
+                    lw=2.4 if col == INK else 1.5, ls="--" if col == INK else "-", color=col, label=name)
         ax.set_title(FIELDS[k][1], loc="left")
         ax.set_xlabel(FIELDS[k][2])
     axes[0].set_ylabel("days")
-    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=4, frameon=False, fontsize=8.5)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=5, frameon=False, fontsize=8.5)
     ax = axes[3]
-    names = ["default"] + [n for n, _ in opts]
+    names = ["published"] + [n for n, _ in opts]
     cols = [INK2] + [c for _, c in opts]
-    width = 0.2
-    for j, (name, col) in enumerate(zip(names, cols)):
-        n = largest(runs["new" if name == "default" else name]).n_objects.values[m]
+    width = 0.16
+    for j, (name, col) in enumerate(zip(names, cols, strict=True)):
+        n = largest(runs["new" if name == "published" else name]).n_objects.values[m]
         pct = [100 * (n == 0).mean(), 100 * (n == 1).mean(), 100 * (n >= 2).mean()]
-        ax.bar(np.arange(3) + (j - 1.5) * width, pct, width=width, color=col, alpha=0.4 if name == "default" else 1,
+        ax.bar(np.arange(3) + (j - 2) * width, pct, width=width, color=col, alpha=0.4 if name == "published" else 1,
                label=name)
     ax.set_yscale("log")
     ax.set_xticks(range(3), ["0", "1", "2+"])
     ax.set_xlabel("EDJOs per day")
     ax.set_ylabel("% of days (log)")
     ax.set_title("Objects per day", loc="left")
-    note(fig, "ERA5 DJF 1979/80–2019/20: the opt-in corrections of the new code (docs/METHODOLOGY_REVIEW.md) vs the "
-              "default, which reproduces the published results.")
+    note(fig, "ERA5 DJF 1979/80–2019/20: the published code (EDJOParams.published()), each correction on its own, and "
+              "the new default, which applies all three (docs/METHODOLOGY_REVIEW.md).")
     fig.tight_layout(rect=(0, 0.08, 1, 0.94))
     fig.savefig(out)
     plt.close(fig)
