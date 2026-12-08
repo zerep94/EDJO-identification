@@ -6,7 +6,8 @@ authors:
     given-names: Jacob
     affiliation: University of Leeds
     email: scjp@leeds.ac.uk
-version: 2.0.0
+version: 2.1.0
+date-released: 2026-12-08
 license: MIT
 doi: 10.5281/zenodo.12749978
 repository-code: "https://github.com/scjpleeds/EDJO-identification"

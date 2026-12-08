@@ -53,7 +53,7 @@ Plotting scripts in `examples/` also use `matplotlib`, and the maps use `cartopy
 ### Check the installation
 
 ```bash
-edjo --version              # prints e.g. 2.0.0
+edjo --version              # prints e.g. 2.1.0
 python -c "import edjo; print(edjo.__version__)"
 pytest                      # from a local copy: runs the test suite (about 30 s)
 ```

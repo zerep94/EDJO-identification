@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 2.1.0 (2026-12-08)
+
+**Results change with the default settings.** To get the 2.0.0 (published-code) results, pass
+`params=edjo.EDJOParams.published()` to `find_edjos`, or `--published` on the command line.
 
 ### Changed (results)
 - **New defaults: the method as described in the paper.** An object is kept if L ≥ L* and Lλ ≥ L*λ
@@ -16,6 +19,11 @@
 - `inclusive_thresholds` replaces `zonal_inclusive` (still accepted, with a `DeprecationWarning`) and also covers the
   length test. CLI: `--strict-thresholds`, `--physical-metric`.
 - `edjo.object_geometry(u, lat, lon)`: outline, axes and length end points of every candidate object, for plotting.
+- User guide, `docs/GUIDE.md`: installation, preparing the data, Python and command-line use, settings, outputs and
+  troubleshooting.
+- Example scripts: `examples/era5_paper_figures.py` (DJF distributions, scatter plots and time series from a results
+  file) and `examples/plot_edjo_objects.py` (maps of objects with their axes and length end points, published code
+  vs default); `benchmarks/plot_old_vs_new.py` compares the package with the original code on synthetic data and ERA5.
 - MIT licence (`LICENSE`), declared in the package metadata, `CITATION.cff` and the conda recipe.
 
 ### Fixed
@@ -46,6 +54,7 @@
 - `open_wind` returns longitudes sorted in ascending -180..180 order.
 - CI runs `ruff check` on `src/` and `tests/`, and the PyPI publish workflow runs the tests first.
 - Tests no longer ignore every `RuntimeWarning`; only the legacy-code warnings are silenced, in the legacy test.
+- The README no longer states that the package is on PyPI or conda-forge; it explains installing from GitHub.
 
 ## 2.0.0
 

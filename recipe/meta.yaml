@@ -1,8 +1,8 @@
 # conda-forge recipe. Submit by copying this folder into a fork of
-# https://github.com/conda-forge/staged-recipes under recipes/edjo/ once version 2.0.0 is on PyPI,
-# then fill in the sha256 of the PyPI sdist (pip download edjo==2.0.0 --no-binary :all: --no-deps; sha256sum *.tar.gz).
+# https://github.com/conda-forge/staged-recipes under recipes/edjo/ once version 2.1.0 is on PyPI,
+# then fill in the sha256 of the PyPI sdist (pip download edjo==2.1.0 --no-binary :all: --no-deps; sha256sum *.tar.gz).
 {% set name = "edjo" %}
-{% set version = "2.0.0" %}
+{% set version = "2.1.0" %}
 
 package:
   name: {{ name|lower }}
