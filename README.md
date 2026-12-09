@@ -150,4 +150,4 @@ MIT, see [LICENSE](LICENSE). If you use EDJO in published work, please cite the 
 
 ## Contact
 
-Jacob Perez, scjp@leeds.ac.uk. Issues and pull requests are welcome.
+Jacob Perez, jacobperez544@gmail.com. Issues and pull requests are welcome.
