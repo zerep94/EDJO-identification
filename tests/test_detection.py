@@ -147,6 +147,30 @@ def test_geodesic_length_of_a_bar():
     assert abs(r.all.length_km[0] / expected - 1) < 0.005
 
 
+def test_width_of_a_bar():
+    """The width is measured like the length, along the minor axis."""
+    lat, lon = make_grid(1.0)
+    f = np.full((len(lat), len(lon)), -1.0)
+    i = np.argmin(abs(lat - 45))
+    f[i - 2 : i + 3, 10:51] = 15.0  # 5 rows: cell edges span 5 degrees of latitude
+    r = edjo.find_edjos(f, lat, lon, min_length_km=0)
+    assert r.all.width_km[0] == pytest.approx(edjo.grid.geodesic_km(42.5, -30, 47.5, -30), rel=0.005)
+
+
+def test_width_of_a_tilted_jet():
+    """Tilted elliptical jet: length and width are the two axes of the ellipse U = U* on the lat/lon map."""
+    lat, lon = make_grid(0.25)
+    LAT, LON = np.meshgrid(lat, lon, indexing="ij")
+    t, sx = np.radians(25), 1.0
+    x, y = (LON + 30) * sx, LAT - 45
+    u, v = x * np.cos(t) + y * np.sin(t), -x * np.sin(t) + y * np.cos(t)
+    f = 18 - 10 * ((u / 12) ** 2 + (v / 4) ** 2)  # 8 m/s on the ellipse with semi-axes 12 and 4 degrees
+    r = edjo.find_edjos(f, lat, lon, min_length_km=0, min_zonal_extent_deg=0).all
+    for got, h, (dx, dy) in ((r.length_km[0], 12, (np.cos(t), np.sin(t))), (r.width_km[0], 4, (-np.sin(t), np.cos(t)))):
+        want = edjo.grid.geodesic_km(45 - h * dy, -30 - h * dx / sx, 45 + h * dy, -30 + h * dx / sx)
+        assert got == pytest.approx(want, rel=0.03)
+
+
 def test_boundary_flag(grid2):
     lat, lon = grid2
     assert edjo.find_edjos(jet(lat, lon, lon_c=-30), lat, lon).largest.touches_boundary[0] == 0

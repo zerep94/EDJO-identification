@@ -186,6 +186,7 @@ Fields of each object:
 | `area` | m² | Area of the object |
 | `major_axis_length`, `minor_axis_length` | km | Axis lengths from the moments (3 × RMS spread) |
 | `length_km`, `zonal_extent_deg` | km, degrees | The two quantities tested against L* and L*λ |
+| `width_km` | km | Width: as `length_km`, but along the minor axis. A diagnostic only, not used to accept objects |
 | `umax`, `seed_lat`, `seed_lon` | m s⁻¹, degrees | Strongest wind in the object and where it is |
 | `touches_boundary` | 0/1 | The object reaches the domain edge, so it may be cut short |
 

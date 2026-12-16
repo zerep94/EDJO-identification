@@ -2,6 +2,11 @@
 
 ## Unreleased (3.0.0)
 
+### Added
+- `width_km`: great-circle distance between the points where the minor axis through the wind-weighted centre of mass
+  leaves the object, i.e. the `length_km` measurement along the minor axis. A diagnostic only: it does not affect
+  which objects are kept. `object_geometry` also returns it, with its end points (`geometry["width_ends"]`).
+
 ### Changed
 - One way of measuring an object: tilt and axes from the wind- and area-weighted moments on the latitude/longitude
   map, and the length along that same axis through the wind-weighted centre of mass. `length_method`,
