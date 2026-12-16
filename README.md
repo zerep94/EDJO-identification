@@ -64,7 +64,8 @@ edjo --help
 | `umass` | m³ s⁻¹ | Area-integrated zonal wind |
 | `area` | m² | Object area |
 | `major_axis_length`, `minor_axis_length` | km | 3 × RMS spread along each principal axis |
-| `length_km`, `zonal_extent_deg` | km, degrees | The quantities used in the two length checks |
+| `length_km` | km | Length: great-circle distance along the major axis, through the centre of mass, between the two points where it leaves the object's outline; objects are kept only if it is at least L* |
+| `zonal_extent_deg` | degrees | Longitudinal extent of the object, between its westernmost and easternmost grid points; objects are kept only if it is at least L*λ |
 | `width_km` | km | Great-circle distance across the object along the minor axis, through the centre of mass; measured like `length_km` |
 | `umax`, `seed_lat`, `seed_lon` | m s⁻¹, degrees | Seed point (wind maximum) of the object |
 | `touches_boundary` | 0/1 | Object reaches the domain edge, so its diagnostics may be truncated |
