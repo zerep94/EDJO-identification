@@ -16,6 +16,8 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+import matplotlib.path as mpath  # noqa: E402
+import matplotlib.patheffects as pe  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
@@ -39,21 +41,39 @@ def new_axes(fig, spec, coast=True):
         ax = fig.add_subplot(spec)
         ax.set_aspect("equal")
         return ax, {}
-    ax = fig.add_subplot(spec, projection=ccrs.PlateCarree())
+    # conic projection as in Perez et al. (2024), cut to the domain in draw_panel
+    ax = fig.add_subplot(spec, projection=ccrs.LambertConformal(central_longitude=-30))
     if coast:  # not for synthetic fields, which have no real geography
         ax.add_feature(cfeature.COASTLINE, linewidth=0.5, edgecolor=INK2)
-    gl = ax.gridlines(draw_labels=True, linewidth=0.3, color="#cccccc")
-    gl.top_labels = gl.right_labels = False
-    gl.xlabel_style = gl.ylabel_style = {"size": 7, "color": INK2}
+    ax.gridlines(linewidth=0.3, color="#cccccc", xlocs=range(-180, 181, 20), ylocs=range(-90, 91, 10))
     return ax, {"transform": ccrs.PlateCarree()}
+
+
+def dense(la, lo, n=60):
+    """a straight line on the lat/lon map, sampled finely so that it is drawn smoothly in any projection"""
+    t = np.linspace(0, 1, n)
+    return la[0] + t * (la[-1] - la[0]), lo[0] + t * (lo[-1] - lo[0])
 
 
 def draw_panel(ax, tr, u, geo, params, ucrit=8.0):
     lat, lon = geo["lat"], geo["lon"]
-    vmax = max(30.0, float(np.nanmax(u)))
-    cf = ax.contourf(lon, lat, u, levels=np.arange(0, vmax + 2, 2), cmap="Greys", extend="min", **tr)
+    vmax = 2 * np.ceil(max(20.0, float(np.nanmax(np.abs(u)))) / 2)  # symmetric about zero: easterlies too
+    cf = ax.contourf(lon, lat, u, levels=np.arange(-vmax, vmax + 2, 2), cmap="RdBu_r", extend="both", **tr)
     ax.contour(lon, lat, u, levels=[ucrit], colors=INK2, linewidths=0.8, **tr)
-    ax.set_extent([lon.min() - 2, lon.max() + 2, lat.min() - 2, lat.max() + 2]) if ccrs else None
+    if ccrs:  # the map is the domain itself, out to the cell edges, so its edges follow meridians and parallels
+        hx, hy = abs(lon[1] - lon[0]) / 2, abs(lat[1] - lat[0]) / 2
+        w, e, s_, n = lon.min() - hx, lon.max() + hx, lat.min() - hy, lat.max() + hy
+        xs, ys = np.linspace(w, e, 100), np.linspace(s_, n, 100)
+        edge = np.vstack([np.column_stack([xs, np.full(100, s_)]), np.column_stack([np.full(100, e), ys]),
+                          np.column_stack([xs[::-1], np.full(100, n)]), np.column_stack([np.full(100, w), ys[::-1]])])
+        ax.set_extent([w, e, s_, n], crs=ccrs.PlateCarree())
+        ax.set_boundary(mpath.Path(edge), transform=ccrs.PlateCarree())
+        lab = dict(transform=ccrs.PlateCarree(), fontsize=7.5, color=INK2)  # latitudes left, longitudes along the bottom
+        for y in range(int(np.ceil(s_ / 10) * 10), int(n) + 1, 10):
+            ax.text(w - 1, y, f"{y}°N", ha="right", va="center", **lab)
+        for x in range(int(np.ceil(w / 20) * 20), int(e) + 1, 20):
+            if w + 5 < x < e - 5:
+                ax.text(x, s_ - 1.5, f"{abs(x)}°{'W' if x < 0 else 'E' if x > 0 else ''}", ha="center", va="top", **lab)
     lines, small = [], []
     for k, o in enumerate(geo["objects"]):
         g, acc = o["geometry"], o["accepted"]
@@ -67,13 +87,14 @@ def draw_panel(ax, tr, u, geo, params, ucrit=8.0):
         # moment axes through the wind-weighted centre of mass
         c = np.array([o["lambdabar"], o["phibar"]])
         for name, col in (("major", BLUE), ("minor", AQUA)):
-            la, lo = o["axes"][name]
-            ax.plot(lo, la, color=col, lw=3.5, solid_capstyle="round", **tr)  # wide: the length line runs on top
+            la, lo = dense(*o["axes"][name])
+            ax.plot(lo, la, color=col, lw=3.5, solid_capstyle="round", zorder=4, **tr)  # over the length line
         ax.plot(*c, "o", ms=6, color=INK, mec=SURFACE, mew=1.2, zorder=6, **tr)
         # length line and end points
         if "ends" in g:
             la, lo = g["ends"]
-            ax.plot(lo, la, color=ORANGE, lw=1.3, zorder=5, **tr)
+            ax.plot(dense(la, lo)[1], dense(la, lo)[0], color=ORANGE, lw=1.6, zorder=3, path_effects=[pe.withStroke(linewidth=3.4, foreground=SURFACE)],
+                    **tr)
             ax.plot(lo, la, "o", ms=6, color=ORANGE, mec=SURFACE, mew=1.2, zorder=7, **tr)
         L = o["length_km"]
         lines.append(f"{'●' if acc else '○'} #{k + 1} at {o['phibar']:.1f}°N: L = {L:,.0f} km, "
@@ -92,23 +113,22 @@ def plot_day(u, lat, lon, area, title, out, note="", coast=True, params=None):
     lat_c, lon_c = geo["lat"], geo["lon"]
     order_lat, order_lon = np.argsort(-np.asarray(lat)), np.argsort(((np.asarray(lon) + 180) % 360) - 180)
     u_can = np.asarray(u)[order_lat][:, order_lon]
-    fig = plt.figure(figsize=(7.5, 6.2))
-    gs = fig.add_gridspec(2, 1, height_ratios=[1, 0.07], hspace=0.1)
-    ax, tr = new_axes(fig, gs[0], coast)
+    fig = plt.figure(figsize=(9.6, 6.4))
+    ax, tr = new_axes(fig, 111, coast)
+    fig.subplots_adjust(left=0.07, right=0.6, top=0.86, bottom=0.1)
     cf, lines = draw_panel(ax, tr, u_can, dict(geo, lat=lat_c, lon=lon_c), params)
-    tx = fig.add_subplot(gs[1])
-    tx.axis("off")
-    tx.text(0, 1, "\n".join(lines) or "no candidate objects", va="top", fontsize=8, family="DejaVu Sans")
-    cax = fig.add_axes([0.86, 0.3, 0.015, 0.5])
-    fig.colorbar(cf, cax=cax, label="filtered U850 (m s$^{-1}$)")
+    fig.colorbar(cf, ax=ax, orientation="horizontal", shrink=0.85, pad=0.07, aspect=40,
+                 label="filtered U850 (m s$^{-1}$)")
     legend = [plt.Line2D([], [], color=INK, lw=1.8, label="accepted object"),
               plt.Line2D([], [], color=INK, lw=1, ls=(0, (3, 2)), label="rejected object"),
-              plt.Line2D([], [], color=INK2, lw=0.8, label=f"U* = {params.ucrit} m/s"),
+              plt.Line2D([], [], color=INK2, lw=0.8, label=f"U* = {params.ucrit:g} m/s"),
               plt.Line2D([], [], marker="o", color=INK, lw=0, label="centre of mass ($\\bar\\lambda, \\bar\\phi$)"),
-              plt.Line2D([], [], color=BLUE, lw=3.5, label="major axis = tilt (±½ axis length)"),
-              plt.Line2D([], [], color=AQUA, lw=3.5, label="minor axis (±½ axis length)"),
-              plt.Line2D([], [], color=ORANGE, lw=1.6, marker="o", label="length L: along the major axis, to the outline")]
-    fig.legend(handles=legend, loc="lower center", ncol=2, frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, -0.02))
+              plt.Line2D([], [], color=BLUE, lw=3.5, label="major axis, ±½ axis length\n(its angle is the tilt α)"),
+              plt.Line2D([], [], color=AQUA, lw=3.5, label="minor axis, ±½ axis length"),
+              plt.Line2D([], [], color=ORANGE, lw=1.6, marker="o", label="length L: along the major axis,\nto the outline")]
+    fig.legend(handles=legend, loc="upper left", bbox_to_anchor=(0.6, 0.8), frameon=False, fontsize=8.5,
+               labelspacing=0.9)
+    fig.text(0.61, 0.4, "\n".join(lines) or "no candidate objects", va="top", fontsize=8.5, family="DejaVu Sans")
     fig.suptitle(title + (f"\n{note}" if note else ""), x=0.02, ha="left", fontsize=10.5, y=0.99)
     op = "≥" if params.inclusive_thresholds else ">"
     fig.text(0.02, 0.925 if note else 0.945, f"Accepted if L {op} L* = {geo['min_length_km']:.0f} km and "
