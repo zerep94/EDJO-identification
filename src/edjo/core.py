@@ -53,7 +53,7 @@ def find_edjos(
         file is needed. Only pass it to reproduce results obtained with an external grid-area file.
     params : :class:`EDJOParams`, optional
         Algorithm parameters. Individual fields can also be given as keyword arguments, e.g.
-        ``find_edjos(u, lat, lon, ucrit=8, length_method="geodesic")``.
+        ``find_edjos(u, lat, lon, ucrit=10, min_length_km="auto")``.
     lowpass_filter : bool
         Apply the Lanczos low-pass filter (``filter_window`` days, ``filter_cutoff_days`` cut-off) before
         identification. Apply it to a *continuous* daily series and subset seasons afterwards; the first and
@@ -123,8 +123,8 @@ def object_geometry(u, lat=None, lon=None, area=None, params: Optional[EDJOParam
 
     Takes the same inputs as :func:`find_edjos` (no time filtering: pass an already filtered day). Returns
     ``{"lat", "lon", "min_length_km", "objects"}`` where ``objects`` is the list from
-    :func:`edjo.detect.describe_day`: accepted and rejected objects, each with the geometry of both the ``"legacy"``
-    (published code) and ``"geodesic"`` (paper text) length methods.
+    :func:`edjo.detect.describe_day`: accepted and rejected objects, each with its outline, axes, length end points
+    and whether it is accepted.
     """
     u, lat, lon, _, area = _unpack(u, lat, lon, None, area)
     u = np.squeeze(u)

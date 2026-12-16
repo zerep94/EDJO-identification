@@ -1,3 +1,4 @@
+# Uses EDJOParams.published() and the length_method / physical_metric options of edjo 2.1 (commit e7d57c9).
 import sys, time, warnings, numpy as np
 warnings.filterwarnings('ignore')
 sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[1] / 'src'))

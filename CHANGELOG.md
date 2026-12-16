@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased (3.0.0)
+
+### Changed
+- One way of measuring an object: tilt and axes from the wind- and area-weighted moments on the latitude/longitude
+  map, and the length along that same axis through the wind-weighted centre of mass. `length_method`,
+  `physical_metric` and `EDJOParams.published()` (CLI `--published`, `--length-method`, `--physical-metric`) are
+  removed; the thresholds are unchanged. The published code stays in `legacy/`.
+- `object_geometry` objects hold `length_km`, `geometry` (centroid, outline, length end points `ends`) and
+  `accepted` directly.
+
+### Added
+- `EDJOResults.primary(jump_penalty=0.05)` / `primary_index()`: one object per day chosen for continuity, so the
+  selection does not flip between the branches of a split jet. For each run of consecutive days, the sequence that
+  maximises the sum of log(Umass / largest Umass of the day) minus `jump_penalty` x the latitude changes is found
+  by dynamic programming (`edjo.selection.best_path`). `jump_penalty=0` gives `largest`, which is unchanged. On ERA5
+  DJF 1979/80-2019/20 (flood segmentation, 186 days with 2+ objects) it differs from `largest` on 30 days,
+  day-to-day latitude jumps > 20 degrees fall from 27 to 13 and lag-1 autocorrelation rises from 0.90 to 0.93; the
+  latitude distribution is unchanged (mean 46.38 -> 46.50 N, s.d. 6.87 -> 6.88). Most remaining jumps occur when a
+  branch appears or disappears.
+- Object tracking: `EDJOResults.tracks()`, `tracked()` (every object with `track_id`, `track_day`) and
+  `track_summary()` (one row per track: start, end, lifetime, mean latitude/tilt/strength, mass, and the track it
+  split from or merged into). Objects on consecutive days are linked by footprint overlap (shared cells / cells of
+  the smaller object >= `min_overlap`, default 0.3) with a one-to-one matching (`edjo.tracking`); each object now
+  carries a bit-packed `footprint` (not written to any output). ERA5 DJF: 128 tracks, median lifetime 14.5 days,
+  about a quarter split from or merge into another track.
+- `EDJOResults.track_primary()`: the object on the track with the greatest lifetime mass each day. On ERA5 it gives
+  more jumps than `primary()` (24 vs 13 > 20 degrees), because when a large object breaks up the track follows the
+  piece that overlaps most, which may be the weaker one; `primary()` is the recommended continuity choice.
+- `examples/era5_jet_selection.py`: statistics and daily time series of the three selections.
+
 ## 2.1.0 (2026-12-08)
 
 **Results change with the default settings.** To get the 2.0.0 (published-code) results, pass

@@ -1,5 +1,7 @@
 """Figures comparing the original published code (legacy/) with the edjo package.
 
+Uses EDJOParams.published() and the length_method / physical_metric options of edjo 2.1 (commit e7d57c9).
+
 Part A uses synthetic winds (benchmarks/synth.py) and runs both codes. Part B (optional) compares the published ERA5
 output files with the package, re-run on the same ERA5 input::
 

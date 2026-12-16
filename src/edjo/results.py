@@ -72,12 +72,98 @@ class EDJOResults:
             self._cache["padded"] = arr
         return self._cache["padded"]
 
-    def _largest_array(self) -> np.ndarray:
-        """``(time, field)`` diagnostics of the largest-mass object of each day; NaN on days without objects."""
-        idx = self.largest_index()
+    def primary_index(self, jump_penalty: float = 0.05, max_gap_days: float = 1.0) -> np.ndarray:
+        """Index (within each day) of the *primary* object: chosen for continuity from day to day rather than by mass
+        alone, so the selection does not flip between the branches of a split jet. -1 on days without objects.
+
+        For each run of consecutive days, the sequence of objects that maximises the sum of
+        ``log(Umass / largest Umass of the day)`` minus ``jump_penalty`` times the latitude changes (degrees) is
+        found by dynamic programming (see :mod:`edjo.selection`). ``jump_penalty=0`` gives :meth:`largest_index`;
+        on days with a single object both are the same.
+        """
+        from .selection import best_path
+
+        key = ("primary_index", float(jump_penalty), float(max_gap_days))
+        if key not in self._cache:
+            self._cache[key] = best_path(self.objects, self.time, jump_penalty, max_gap_days)
+        return self._cache[key]
+
+    def _select(self, idx) -> np.ndarray:
+        """``(time, field)`` diagnostics of the object ``idx[t]`` of each day; NaN where ``idx < 0``."""
         arr = self._padded()[np.arange(len(self)), np.maximum(idx, 0)]
         arr[idx < 0] = np.nan
         return arr
+
+    def _largest_array(self) -> np.ndarray:
+        """``(time, field)`` diagnostics of the largest-mass object of each day; NaN on days without objects."""
+        return self._select(self.largest_index())
+
+    # ------------------------------------------------------------------------------------------------ tracking
+    def tracks(self, min_overlap: float = 0.3, max_gap_days: float = 1.0):
+        """Track the objects from day to day by footprint overlap (see :mod:`edjo.tracking`); cached."""
+        from .tracking import track_objects
+
+        key = ("tracks", float(min_overlap), float(max_gap_days))
+        if key not in self._cache:
+            self._cache[key] = track_objects(self.objects, self.time, min_overlap, max_gap_days)
+        return self._cache[key]
+
+    def tracked(self, min_overlap: float = 0.3, max_gap_days: float = 1.0):
+        """:attr:`all` with ``track_id`` and ``track_day`` (days since the track started, 0 on its first day)."""
+        tr = self.tracks(min_overlap, max_gap_days)
+        df = self.all.copy()
+        ids = np.concatenate([i for i in tr.ids if len(i)]) if len(df) else np.array([], dtype=int)
+        df["track_id"] = ids
+        df["track_day"] = df.groupby("track_id").cumcount()
+        return df
+
+    def track_summary(self, min_overlap: float = 0.3, max_gap_days: float = 1.0):
+        """One row per track: start, end, lifetime (days), mean latitude, tilt and strength, total and maximum
+        mass, start and end latitude, and the track it split from / merged into (-1: none)."""
+        tr = self.tracks(min_overlap, max_gap_days)
+        df = self.tracked(min_overlap, max_gap_days)
+        g = df.groupby("track_id")
+        out = g.agg(start=("time", "first"), end=("time", "last"), lifetime_days=("time", "size"),
+                    phibar_mean=("phibar", "mean"), phibar_start=("phibar", "first"), phibar_end=("phibar", "last"),
+                    alpha_mean=("alpha", "mean"), umean_mean=("umean", "mean"),
+                    umass_total=("umass", "sum"), umass_max=("umass", "max"))
+        out["split_from"] = np.asarray(tr.split_from)[out.index]
+        out["merged_into"] = np.asarray(tr.merged_into)[out.index]
+        return out
+
+    def track_primary_index(self, min_overlap: float = 0.3, max_gap_days: float = 1.0) -> np.ndarray:
+        """Index (within each day) of the object on the *dominant track*: of the day's objects, the one whose track
+        has the largest total mass over its whole lifetime. A long-lived jet is therefore followed through days on
+        which another, shorter-lived object is briefly larger. -1 on days without objects."""
+        tr = self.tracks(min_overlap, max_gap_days)
+        total = np.zeros(tr.n_tracks)
+        for ids, objs in zip(tr.ids, self.objects, strict=True):
+            for k, o in zip(ids, objs, strict=True):
+                total[k] += o["umass"]
+        return np.array([int(np.argmax(total[ids])) if len(ids) else -1 for ids in tr.ids], dtype=int)
+
+    def primary(self, jump_penalty: float = 0.05, max_gap_days: float = 1.0):
+        """Primary object per day as a :class:`pandas.DataFrame`, like :attr:`largest` (see :meth:`primary_index`),
+        with an ``is_largest`` column (True where it is also the largest-mass object)."""
+        return self._selection_frame(self.primary_index(jump_penalty, max_gap_days))
+
+    def track_primary(self, min_overlap: float = 0.3, max_gap_days: float = 1.0):
+        """Object on the dominant track per day as a :class:`pandas.DataFrame` (see :meth:`track_primary_index`),
+        like :attr:`largest`, with ``is_largest`` and ``track_id`` columns."""
+        idx = self.track_primary_index(min_overlap, max_gap_days)
+        df = self._selection_frame(idx)
+        ids = self.tracks(min_overlap, max_gap_days).ids
+        df["track_id"] = [int(i[k]) if k >= 0 else -1 for i, k in zip(ids, idx, strict=True)]
+        return df
+
+    def _selection_frame(self, idx):
+        import pandas as pd
+
+        df = pd.DataFrame(self._select(idx), columns=list(FIELDS))
+        df.insert(0, "is_largest", (idx == self.largest_index()) & (idx >= 0))
+        df.insert(0, "n_objects", self.n_objects)
+        df.insert(0, "time", self.time)
+        return df
 
     # ---------------------------------------------------------------------------------------------- tabular
     def to_dataframe(self, which: str = "all", include_empty: bool = False):

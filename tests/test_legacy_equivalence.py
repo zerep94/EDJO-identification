@@ -1,4 +1,8 @@
-"""The default configuration must reproduce the published code (legacy/) to round-off.
+"""The object diagnostics must reproduce the published code (legacy/) to round-off.
+
+The package measures length along the moment major axis, the published code along a separate pixel-space axis, so
+the length check is switched off on both sides (L* < 0) and the published strict zonal test is used: both then keep
+the same objects, whose moments (latitude, longitude, tilt, intensity, mass, area, axes) must agree.
 
 Needs the repository checkout (legacy/ and benchmarks/) and geopy; skipped otherwise, e.g. when testing an sdist.
 """
@@ -43,9 +47,10 @@ def test_matches_legacy(step, n, kw, seed):
     lat, lon = make_grid(step)
     area = grid_area(lat, lon)
     w = make_winds(n, lat, lon, seed=seed)
+    kw = dict(kw, min_length=-1)
     ref, _ = run_original(w, lat, lon, area, **kw)
-    new = edjo.find_edjos(w, lat, lon, area=area, params=edjo.EDJOParams.published(
-        ucrit=kw.get("ucrit", 8), min_length_km=kw.get("min_length", 1661), min_zonal_extent_deg=kw.get("min_zonal", 20)))
+    new = edjo.find_edjos(w, lat, lon, area=area, ucrit=kw.get("ucrit", 8), min_length_km=-1,
+                          min_zonal_extent_deg=kw.get("min_zonal", 20), inclusive_thresholds=False)
     assert [len(r) for r in ref] == new.n_objects.tolist()
     for objs_ref, objs_new in zip(ref, new.objects, strict=True):
         for a, b in zip(objs_ref, objs_new, strict=True):
