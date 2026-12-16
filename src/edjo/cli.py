@@ -32,6 +32,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--filter-cutoff", type=float, default=10.0)
     p.add_argument("--strict-thresholds", action="store_true",
                    help="require L > L* and zonal extent > L*_lambda, as the published code did (default: >=, as in the paper)")
+    p.add_argument("--outline", choices=("isoline", "cell"), default="isoline",
+                   help="outline length and width are measured to: the interpolated U* isoline (default) or the cell edges (paper)")
     p.add_argument("--zonal-inclusive", action="store_true", help=argparse.SUPPRESS)  # deprecated: now the default
     p.add_argument("-j", "--jobs", type=int, default=1, help="worker processes (-1 = all cores, -2 = all but one)")
     p.add_argument("-V", "--version", action="store_true", help="print the version and exit")
@@ -62,7 +64,7 @@ def main(argv=None) -> int:
     res = find_edjos(
         u, area=area, lowpass_filter=args.filter, filter_window=args.filter_window,
         filter_cutoff_days=args.filter_cutoff, n_jobs=args.jobs, ucrit=args.ucrit, min_length_km=args.min_length,
-        min_zonal_extent_deg=args.min_zonal, inclusive_thresholds=not args.strict_thresholds,
+        min_zonal_extent_deg=args.min_zonal, inclusive_thresholds=not args.strict_thresholds, outline=args.outline,
     )
     if out.endswith(".nc"):
         res.to_netcdf(out)

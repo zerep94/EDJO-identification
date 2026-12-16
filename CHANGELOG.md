@@ -2,6 +2,16 @@
 
 ## Unreleased (3.0.0)
 
+### Changed
+- Length and width are measured to the U* isoline: the contour of the wind field at U*, interpolated between grid
+  points and restricted to the object's own cells, instead of the outline at the cell edges. The same outline decides
+  the L* test and is what `object_geometry` returns for plotting, so maps show smooth outlines. Where an object reaches
+  the domain edge the isoline closes at the last grid point. `EDJOParams(outline="cell")` (CLI `--outline cell`)
+  restores the paper's outline. On ERA5 u850, DJF 1979/80-2019/20, 60W-0: lengths are 110 km shorter on average
+  (r = 0.997), almost all from jets cut by the domain edge (-112 km; -16 km for jets inside the domain); widths
+  -7 km (r = 0.985); 3,816 instead of 3,830 objects accepted. Latitude, longitude, tilt, strength and size do not
+  depend on the outline.
+
 ### Added
 - `width_km`: great-circle distance between the points where the minor axis through the wind-weighted centre of mass
   leaves the object, i.e. the `length_km` measurement along the minor axis. A diagnostic only: it does not affect

@@ -153,8 +153,25 @@ def test_width_of_a_bar():
     f = np.full((len(lat), len(lon)), -1.0)
     i = np.argmin(abs(lat - 45))
     f[i - 2 : i + 3, 10:51] = 15.0  # 5 rows: cell edges span 5 degrees of latitude
-    r = edjo.find_edjos(f, lat, lon, min_length_km=0)
+    r = edjo.find_edjos(f, lat, lon, min_length_km=0, outline="cell")
     assert r.all.width_km[0] == pytest.approx(edjo.grid.geodesic_km(42.5, -30, 47.5, -30), rel=0.005)
+    # isoline: 8 m/s is crossed 7/16 of the way from 15 to -1, so the edges are 4 + 2 * 7/16 degrees apart
+    r = edjo.find_edjos(f, lat, lon, min_length_km=0)
+    assert r.all.width_km[0] == pytest.approx(edjo.grid.geodesic_km(45 - 2.4375, -30, 45 + 2.4375, -30), rel=0.005)
+
+
+def test_isoline_outline_follows_the_wind():
+    """The isoline outline lies where the wind crosses U*: a zonal band whose wind falls linearly to the north and
+    south has its edges at the U* crossings, between grid points, not at the cell edges."""
+    lat, lon = make_grid(1.0)
+    LA = np.broadcast_to(lat[:, None], (len(lat), len(lon)))
+    f = 20.0 - 3.0 * np.abs(LA - 45.3)  # crosses 8 m/s at 45.3 +- 4 degrees
+    f = np.where((lon >= -50) & (lon <= -10), f, -5.0)
+    o = edjo.object_geometry(f, lat, lon, min_length_km=0)["objects"][0]
+    la, _ = o["geometry"]["width_ends"]
+    assert sorted(la) == pytest.approx([41.3, 49.3], abs=0.02)
+    oc = edjo.object_geometry(f, lat, lon, min_length_km=0, outline="cell")["objects"][0]
+    assert sorted(oc["geometry"]["width_ends"][0]) == pytest.approx([41.5, 49.5], abs=0.02)
 
 
 def test_width_of_a_tilted_jet():

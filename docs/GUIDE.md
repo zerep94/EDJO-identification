@@ -141,7 +141,9 @@ There is one way of measuring an object, the method described in the paper:
 * **tilt** (α) and the axes come from the wind- and area-weighted moments on the latitude/longitude map, so α is the
   angle of the jet as drawn on a lat/lon map;
 * **L** is the great-circle distance along that same major axis, through the wind-weighted centre of mass, between
-  the points where it leaves the object, so the tilt and the length are measured on the same axis;
+  the points where it leaves the object's outline, so the tilt and the length are measured on the same axis. The
+  outline is the U* isoline of the wind, interpolated between grid points and closed at the last grid point at the
+  domain edge; `outline="cell"` uses the cell edges, as in the paper;
 * an object is kept if **L ≥ L*** (1661 km) and its **zonal extent ≥ L*λ** (20°).
 
 Only the thresholds can be changed. To reproduce the **published numbers exactly**, run the scripts in `legacy/`; on
