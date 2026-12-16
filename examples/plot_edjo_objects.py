@@ -1,12 +1,8 @@
-"""Maps of individual EDJOs, comparing the published code with the package's default method.
+"""Maps of individual EDJOs: what the algorithm measures.
 
-Left: ``EDJOParams.published()`` - the published code (pixel-based length, moments on the lat/lon map, strict
-thresholds). Right: ``EDJOParams()`` - the paper's method (great-circle length along the moment major axis through the
-wind-weighted centre, L >= L* and Llambda >= Llambda*).
-
-For each day: filtered U850, the 8 m/s contour, every candidate object's outline (solid = accepted, dashed =
-rejected), the wind-weighted centre of mass, the major and minor axes from the moments, and the line and end points
-the length is measured between.
+For each day: filtered U850, the U* contour, every candidate object's outline (solid = accepted, dashed =
+rejected), the wind-weighted centre of mass, the major and minor axes from the moments (the major axis is the tilt),
+and the line the length is measured along, which is the same axis, between the points where it leaves the object.
 
 Usage::
 
@@ -34,10 +30,6 @@ except ImportError:  # maps without coastlines
 
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, INK2, SURFACE = "#191919", "#666666", "#ffffff"
-PANELS = [  # (key, parameters, length method whose geometry is drawn, title)
-    ("published", edjo.EDJOParams.published(), "legacy", "Published code: EDJOParams.published()"),
-    ("new", edjo.EDJOParams(), "geodesic", "New default: EDJOParams() (geodesic length, ≥ tests)"),
-]
 plt.rcParams.update({"font.size": 8.5, "axes.titlesize": 9.5, "text.color": INK, "savefig.dpi": 200,
                      "savefig.bbox": "tight", "figure.facecolor": SURFACE})
 
@@ -56,7 +48,7 @@ def new_axes(fig, spec, coast=True):
     return ax, {"transform": ccrs.PlateCarree()}
 
 
-def draw_panel(ax, tr, u, geo, method, params, ucrit=8.0):
+def draw_panel(ax, tr, u, geo, params, ucrit=8.0):
     lat, lon = geo["lat"], geo["lon"]
     vmax = max(30.0, float(np.nanmax(u)))
     cf = ax.contourf(lon, lat, u, levels=np.arange(0, vmax + 2, 2), cmap="Greys", extend="min", **tr)
@@ -64,17 +56,14 @@ def draw_panel(ax, tr, u, geo, method, params, ucrit=8.0):
     ax.set_extent([lon.min() - 2, lon.max() + 2, lat.min() - 2, lat.max() + 2]) if ccrs else None
     lines, small = [], []
     for k, o in enumerate(geo["objects"]):
-        g, acc = o[method]["geometry"], o[method]["accepted"]
+        g, acc = o["geometry"], o["accepted"]
         style = dict(color=INK, lw=1.8, ls="-") if acc else dict(color=INK, lw=1.0, ls=(0, (3, 2)))
-        # outline: the cells of the object, at cell edges (same for both methods; legacy contours run through cells)
+        # outline: the cells of the object, at cell edges
         ax.contour(lon, lat, o["mask"].astype(float), levels=[0.5], colors=style["color"], linewidths=style["lw"],
                    linestyles=[style["ls"]], **tr)
         if not o["zonal_ok"]:
             small.append(k + 1)
             continue
-        if method == "legacy" and "outline" in g:
-            la, lo = g["outline"]
-            ax.plot(lo, la, color=INK2, lw=0.6, ls=":", **tr)  # the polygon the published code tests against
         # moment axes through the wind-weighted centre of mass
         c = np.array([o["lambdabar"], o["phibar"]])
         for name, col in (("major", BLUE), ("minor", AQUA)):
@@ -82,26 +71,11 @@ def draw_panel(ax, tr, u, geo, method, params, ucrit=8.0):
             ax.plot(lo, la, color=col, lw=3.5, solid_capstyle="round", **tr)  # wide: the length line runs on top
         ax.plot(*c, "o", ms=6, color=INK, mec=SURFACE, mew=1.2, zorder=6, **tr)
         # length line and end points
-        if method == "legacy" and "centroid" in g:
-            ax.plot(g["centroid"][1], g["centroid"][0], "x", ms=6, mew=1.6, color=ORANGE, zorder=6, **tr)
-        if "ends_true" in g:
-            (la, lo), (lau, lou) = g["ends_true"], g["ends_used"]
+        if "ends" in g:
+            la, lo = g["ends"]
             ax.plot(lo, la, color=ORANGE, lw=1.3, zorder=5, **tr)
-            if method == "legacy":
-                if "line" in g:
-                    lla, llo = g["line"]
-                    r, cc = np.nonzero(o["mask"])
-                    keep = ((llo > lon[cc].min() - 6) & (llo < lon[cc].max() + 6)
-                            & (lla > lat[r].min() - 6) & (lla < lat[r].max() + 6))
-                    ax.plot(llo[keep], lla[keep], color=ORANGE, lw=0.7, ls="--", **tr)
-                ax.plot(lo, la, "o", ms=6, mfc=SURFACE, mec=ORANGE, mew=1.5, zorder=7, **tr)
-                ax.plot(lou, lau, "s", ms=5, color=ORANGE, mec=SURFACE, mew=0.8, zorder=8, **tr)
-                for i in range(2):
-                    ax.annotate("", xy=(lou[i], lau[i]), xytext=(lo[i], la[i]), zorder=8,
-                                arrowprops=dict(arrowstyle="->", color=ORANGE, lw=1))  # PlateCarree: data = lon/lat
-            else:
-                ax.plot(lo, la, "o", ms=6, color=ORANGE, mec=SURFACE, mew=1.2, zorder=7, **tr)
-        L = o[method]["length_km"]
+            ax.plot(lo, la, "o", ms=6, color=ORANGE, mec=SURFACE, mew=1.2, zorder=7, **tr)
+        L = o["length_km"]
         lines.append(f"{'●' if acc else '○'} #{k + 1} at {o['phibar']:.1f}°N: L = {L:,.0f} km, "
                      f"Lλ = {o['zonal_extent_deg']:.0f}°, α = {o['alpha']:.1f}° → {'accepted' if acc else 'rejected'}")
         ax.text(c[0], c[1] + 1.2, f"#{k + 1}", fontsize=8, ha="center", color=INK, zorder=9,
@@ -112,76 +86,59 @@ def draw_panel(ax, tr, u, geo, method, params, ucrit=8.0):
     return cf, lines
 
 
-def plot_day(u, lat, lon, area, title, out, note="", coast=True):
-    geos = {key: edjo.object_geometry(u, lat, lon, area=area, params=prm) for key, prm, _, _ in PANELS}
-    geo = geos["new"]
+def plot_day(u, lat, lon, area, title, out, note="", coast=True, params=None):
+    params = params or edjo.EDJOParams()
+    geo = edjo.object_geometry(u, lat, lon, area=area, params=params)
     lat_c, lon_c = geo["lat"], geo["lon"]
     order_lat, order_lon = np.argsort(-np.asarray(lat)), np.argsort(((np.asarray(lon) + 180) % 360) - 180)
     u_can = np.asarray(u)[order_lat][:, order_lon]
-    fig = plt.figure(figsize=(13, 6.0))
-    gs = fig.add_gridspec(2, 2, height_ratios=[1, 0.11], hspace=0.13, wspace=0.08)
-    texts = []
-    for j, (key, prm, method, name) in enumerate(PANELS):
-        ax, tr = new_axes(fig, gs[0, j], coast)
-        cf, lines = draw_panel(ax, tr, u_can, dict(geos[key], lat=lat_c, lon=lon_c), method, prm)
-        ax.set_title(name, loc="left")
-        texts.append(lines)
-    for j, lines in enumerate(texts):
-        tx = fig.add_subplot(gs[1, j])
-        tx.axis("off")
-        tx.text(0, 1, "\n".join(lines) or "no candidate objects", va="top", fontsize=8, family="DejaVu Sans")
-    cax = fig.add_axes([0.92, 0.32, 0.01, 0.5])
+    fig = plt.figure(figsize=(7.5, 6.2))
+    gs = fig.add_gridspec(2, 1, height_ratios=[1, 0.07], hspace=0.1)
+    ax, tr = new_axes(fig, gs[0], coast)
+    cf, lines = draw_panel(ax, tr, u_can, dict(geo, lat=lat_c, lon=lon_c), params)
+    tx = fig.add_subplot(gs[1])
+    tx.axis("off")
+    tx.text(0, 1, "\n".join(lines) or "no candidate objects", va="top", fontsize=8, family="DejaVu Sans")
+    cax = fig.add_axes([0.86, 0.3, 0.015, 0.5])
     fig.colorbar(cf, cax=cax, label="filtered U850 (m s$^{-1}$)")
     legend = [plt.Line2D([], [], color=INK, lw=1.8, label="accepted object"),
               plt.Line2D([], [], color=INK, lw=1, ls=(0, (3, 2)), label="rejected object"),
-              plt.Line2D([], [], color=INK2, lw=0.8, label="U* = 8 m/s"),
+              plt.Line2D([], [], color=INK2, lw=0.8, label=f"U* = {params.ucrit} m/s"),
               plt.Line2D([], [], marker="o", color=INK, lw=0, label="centre of mass ($\\bar\\lambda, \\bar\\phi$)"),
-              plt.Line2D([], [], color=BLUE, lw=3.5, label="major axis (±½ length)"),
-              plt.Line2D([], [], color=AQUA, lw=3.5, label="minor axis (±½ length)"),
-              plt.Line2D([], [], color=INK2, lw=0.8, ls=":", label="published: polygon the line is tested against"),
-              plt.Line2D([], [], marker="x", color=ORANGE, lw=0, label="published: unweighted pixel centroid"),
-              plt.Line2D([], [], marker="o", mfc=SURFACE, mec=ORANGE, lw=0, label="published: where the line leaves the outline"),
-              plt.Line2D([], [], marker="s", color=ORANGE, lw=0, label="published: points measured (after pixel conversion)"),
-              plt.Line2D([], [], color=ORANGE, lw=1.6, marker="o", label="length line and end points")]
-    fig.legend(handles=legend, loc="lower center", ncol=4, frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, 0.0))
-    fig.suptitle(title + (f"\n{note}" if note else ""), x=0.01, ha="left", fontsize=10.5, y=0.99)
-    fig.text(0.01, 0.915 if note else 0.94, f"L* = {geo['min_length_km']:.0f} km, Lλ* = 20°, U* = 8 m/s. "
-             "Left: L > L*, Lλ > Lλ*. Right: L ≥ L*, Lλ ≥ Lλ*.",
-             fontsize=8, color=INK2)
+              plt.Line2D([], [], color=BLUE, lw=3.5, label="major axis = tilt (±½ axis length)"),
+              plt.Line2D([], [], color=AQUA, lw=3.5, label="minor axis (±½ axis length)"),
+              plt.Line2D([], [], color=ORANGE, lw=1.6, marker="o", label="length L: along the major axis, to the outline")]
+    fig.legend(handles=legend, loc="lower center", ncol=2, frameon=False, fontsize=7.5, bbox_to_anchor=(0.5, -0.02))
+    fig.suptitle(title + (f"\n{note}" if note else ""), x=0.02, ha="left", fontsize=10.5, y=0.99)
+    op = "≥" if params.inclusive_thresholds else ">"
+    fig.text(0.02, 0.925 if note else 0.945, f"Accepted if L {op} L* = {geo['min_length_km']:.0f} km and "
+             f"Lλ {op} Lλ* = {params.min_zonal_extent_deg:g}°.", fontsize=8, color=INK2)
     fig.savefig(out)
     plt.close(fig)
 
 
 def pick_days(u, lat, lon, area, times):
-    """Scan every day and pick ones that illustrate the methods."""
+    """Scan every day and pick ones that illustrate the method."""
     rows = []
     for t in range(len(u)):
-        g = {key: edjo.object_geometry(u[t], lat, lon, area=area, params=prm)["objects"] for key, prm, _, _ in PANELS}
-        acc_l = [o for o in g["published"] if o["legacy"]["accepted"]]
-        acc_g = [o for o in g["new"] if o["geodesic"]["accepted"]]
-        big = max(acc_l, key=lambda o: o["umass"], default=None)
-        rows.append(dict(t=t, time=times[t], n_legacy=len(acc_l), n_geodesic=len(acc_g),
-                         alpha=big["alpha"] if big else np.nan,
-                         dlen=max((abs(a["legacy"]["length_km"] - b["geodesic"]["length_km"])  # same components
-                                   for a, b in zip(g["published"], g["new"], strict=True) if a["zonal_ok"]),
-                                  default=0.0)))
+        acc = [o for o in edjo.object_geometry(u[t], lat, lon, area=area)["objects"] if o["accepted"]]
+        big = max(acc, key=lambda o: o["umass"], default=None)
+        rows.append(dict(t=t, time=times[t], n=len(acc), alpha=big["alpha"] if big else np.nan,
+                         phibar=big["phibar"] if big else np.nan))
     df = pd.DataFrame(rows)
     picks = {}
-    one = df[(df.n_legacy == 1) & (df.n_geodesic == 1)]
+    one = df[df.n == 1]
     picks["typical day (one EDJO)"] = int(one.iloc[(one.alpha - one.alpha.median()).abs().argsort().iloc[0]].t)
-    two = df[df.n_legacy >= 2]
+    two = df[df.n >= 2]
     if len(two):
         picks["split jet (two EDJOs)"] = int(two.iloc[len(two) // 2].t)
     picks["strong SW-NE tilt"] = int(df.loc[df.alpha.idxmax()].t)
     picks["negative (NW-SE) tilt"] = int(df.loc[df.alpha.idxmin()].t)
-    picks["largest length difference, published vs new"] = int(df.loc[df.dlen.idxmax()].t)
-    differ = df[df.n_legacy != df.n_geodesic]
-    if len(differ):
-        picks["published and new disagree on the number of EDJOs"] = int(differ.iloc[0].t)
-        if len(differ) > 1:
-            picks["published and new disagree (another day)"] = int(differ.iloc[len(differ) // 2].t)
-    print(f"scanned {len(df)} days: published and new disagree on {len(differ)} days "
-          f"(published {df.n_legacy.sum()} objects, new {df.n_geodesic.sum()})")
+    picks["most poleward jet"] = int(df.loc[df.phibar.idxmax()].t)
+    none = df[df.n == 0]
+    if len(none):
+        picks["no EDJO"] = int(none.iloc[0].t)
+    print(f"scanned {len(df)} days: {df.n.sum()} objects, {(df.n == 0).mean():.1%} days with none")
     return picks, df
 
 
@@ -206,7 +163,7 @@ def main():
         keep = np.flatnonzero(times.month.isin([12, 1, 2]) & (winter >= 1980) & (winter <= 2020))
         u, times = u[keep], times[keep]
         picks, table = pick_days(u, lat, lon, area, times)
-        table.to_csv(out / "era5_djf_method_comparison.csv", index=False)
+        table.to_csv(out / "era5_djf_objects.csv", index=False)
         for i, (what, t) in enumerate(picks.items(), 1):
             plot_day(u[t], lat, lon, area, f"ERA5 {times[t]:%Y-%m-%d}: {what}",
                      out / f"era5_{i}_{times[t]:%Y%m%d}.png")

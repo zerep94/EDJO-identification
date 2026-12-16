@@ -1,5 +1,7 @@
 """Figures comparing the original published code (legacy/) with the edjo package.
 
+Requires edjo 2.x (pip install "edjo<3"): it uses EDJOParams.published() and the length/metric options removed in 3.0.
+
 Part A uses synthetic winds (benchmarks/synth.py) and runs both codes. Part B (optional) compares the published ERA5
 output files with the package, re-run on the same ERA5 input::
 

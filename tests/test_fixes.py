@@ -131,28 +131,27 @@ def test_largest_and_xarray_consistent_with_objects():
             assert np.isnan(ds.largest_phibar.values[t]) and np.isnan(r.largest.phibar[t])
 
 
-@pytest.mark.parametrize("method", ["legacy", "geodesic"])
-def test_object_geometry_consistent_with_find_edjos(method):
+def test_object_geometry_consistent_with_find_edjos():
     """The geometry used for plotting comes from the same code as the detection: same objects, same lengths, and
     the end points reproduce the length."""
     from conftest import random_winds
 
     lat, lon = make_grid(2.0)
     w = random_winds(40, lat, lon, seed=12)
-    res = edjo.find_edjos(w, lat, lon, length_method=method)
+    res = edjo.find_edjos(w, lat, lon)
     for t in range(len(w)):
-        g = edjo.object_geometry(w[t], lat, lon, length_method=method)
-        acc = [o for o in g["objects"] if o[method]["accepted"]]
+        g = edjo.object_geometry(w[t], lat, lon)
+        acc = [o for o in g["objects"] if o["accepted"]]
         assert len(acc) == res.n_objects[t]
         for o, r in zip(acc, res.objects[t], strict=True):
-            assert o["phibar"] == r["phibar"] and o[method]["length_km"] == r["length_km"]
-            ends = o[method]["geometry"].get("ends_used")
+            assert o["phibar"] == r["phibar"] and o["length_km"] == r["length_km"]
+            ends = o["geometry"].get("ends")
             if ends is not None:
                 (la0, la1), (lo0, lo1) = ends
                 assert edjo.grid.geodesic_km(la0, lo0, la1, lo1) == pytest.approx(r["length_km"], rel=1e-12)
 
 
-def test_cli_published_and_default(tmp_path):
+def test_cli_default_and_strict(tmp_path):
     from conftest import random_winds
 
     from edjo.cli import main
@@ -161,7 +160,7 @@ def test_cli_published_and_default(tmp_path):
     w = random_winds(30, lat, lon, seed=4)
     t = np.arange("2003-01-01", "2003-01-31", dtype="datetime64[D]")
     xr.Dataset({"u": (("time", "lat", "lon"), w)}, coords={"time": t, "lat": lat, "lon": lon}).to_netcdf(tmp_path / "u.nc")
-    for flags, params in (([], edjo.EDJOParams()), (["--published"], edjo.EDJOParams.published()),
+    for flags, params in (([], edjo.EDJOParams()), (["--strict-thresholds"], edjo.EDJOParams(inclusive_thresholds=False)),
                           (["--zonal-inclusive"], edjo.EDJOParams())):
         out = tmp_path / f"o{len(flags)}{''.join(flags)}.nc"
         assert main([str(tmp_path / "u.nc"), "-o", str(out), *flags]) == 0
@@ -169,4 +168,6 @@ def test_cli_published_and_default(tmp_path):
             want = edjo.find_edjos(w, lat, lon, params=params)
             np.testing.assert_array_equal(got.n_objects.values, want.n_objects)
             np.testing.assert_array_equal(got.largest_alpha.values, want.largest.alpha.values)
-            assert got.attrs["param_length_method"] == params.length_method
+            assert got.attrs["param_inclusive_thresholds"] == str(params.inclusive_thresholds)
+    with pytest.raises(SystemExit):
+        main([str(tmp_path / "u.nc"), "-o", str(tmp_path / "x.nc"), "--published"])

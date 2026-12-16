@@ -65,10 +65,10 @@ edjo --help
 
 ## Parameters
 
-The defaults follow the method as the paper describes it: an object is kept if L ≥ L* **and** Lλ ≥ L*λ, and L is the
-great-circle distance (km) along the major axis through the wind-weighted centre of mass. Tilt and axes come from
-moments on the latitude/longitude map, as in the paper. `params=edjo.EDJOParams.published()` (CLI `--published`)
-reproduces the published code exactly.
+There is one way of measuring an object, the method as the paper describes it. The tilt and axes come from the
+wind- and area-weighted moments on the latitude/longitude map, and the length L is the great-circle distance (km)
+along that same major axis, through the wind-weighted centre of mass, to where it leaves the object. An object is
+kept if L ≥ L* **and** Lλ ≥ L*λ. Only the thresholds can be changed:
 
 | Argument | Default | Meaning |
 |---|---|---|
@@ -76,8 +76,6 @@ reproduces the published code exactly.
 | `min_length_km` | `1661` | Minimum length L*; `"auto"` derives it from the domain as the paper does |
 | `min_zonal_extent_deg` | `20` | Minimum longitudinal extent L*λ |
 | `inclusive_thresholds` | `True` | L ≥ L* and Lλ ≥ L*λ (paper). `False`: `>` for both, as the published code |
-| `length_method` | `"geodesic"` | L as the paper describes it. `"legacy"`: the published code's pixel-based length |
-| `physical_metric` | `False` | `True` takes the moments on the sphere (cos φ); this can turn broad high-latitude objects meridional, so it is not recommended for tilt |
 | `lowpass_filter` | `False` | 61-day Lanczos filter with a 10-day cut-off |
 | `n_jobs` | `1` | Worker processes; `-1` uses every core, `-2` all but one |
 
@@ -88,12 +86,16 @@ Grid-cell areas are computed exactly from the latitude/longitude grid, so no are
 `--area`) accepts one, matched to the wind grid by coordinate, only to reproduce results made with e.g. `cdo gridarea`.
 Rotated-pole and projected grids are rejected: regrid to a regular latitude/longitude grid first.
 
-`docs/METHODOLOGY_REVIEW.md` explains each switch, why it exists and how much it changes the results.
+Why the tilt is measured on the latitude/longitude map: scaling east-west distances by cos φ makes broad or compact
+high-latitude objects shorter east-west than north-south, so their axis turns meridional although the flow is zonal.
+Version 2.x offered that, and the published code's separate pixel-based length axis, as options; 3.0 removed both
+(see `CHANGELOG.md` and `docs/METHODOLOGY_REVIEW.md`).
 
 ## What changed from the original scripts
 
-The published scripts are kept unchanged in `legacy/`, and the test suite checks that the package reproduces them
-to round-off (relative differences below 1e-12) on thousands of synthetic days.
+The published scripts are kept unchanged in `legacy/`, and the test suite checks that the package reproduces their
+object diagnostics (latitude, longitude, tilt, strength, mass, area, axes) to round-off (relative differences below
+1e-12) on thousands of synthetic days.
 
 **Speed.** The detection runs one connected-component pass per day instead of flooding from every maximum, the
 moments are vectorised instead of looping over grid points in Python, and the length check intersects the axis line
@@ -117,15 +119,13 @@ xarray objects with units and metadata; there is a command-line tool, a test sui
 
 ## Reproducing the paper
 
-```python
-res = edjo.find_edjos(u, lowpass_filter=True, params=edjo.EDJOParams.published())
-res.to_legacy_npz("ERA5_19592020_diagnostics_Ucrit8")
-```
+The package measures the length as the paper describes it, along the moment major axis; the published code measured
+it along a separate, unweighted pixel-space axis and used `>` for both tests. To reproduce the published numbers
+exactly, run the scripts in `legacy/`, or edjo 2.1
+(`pip install "git+https://github.com/zerep94/EDJO-identification@e7d57c9"`, then `EDJOParams.published()`).
+The difference is small (ERA5, DJF 1979/80–2019/20, 3701 days):
 
-or `edjo ... --filter --published`. The defaults differ from the published code in the length measurement and the
-two `≥` tests (ERA5, DJF 1979/80–2019/20, 3701 days):
-
-| | Published code | Default |
+| | Published code | edjo 3 |
 |---|---|---|
 | Days with no EDJO / one / two or more | 1.68% / 93.46% / 4.86% | 1.57% / 93.41% / 5.03% |
 | Days whose object count differs | — | 79 |

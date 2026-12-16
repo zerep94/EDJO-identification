@@ -77,16 +77,14 @@ def test_zonal_threshold_inclusive_by_default():
     f[14:17, 5:16] = 15.0  # 11 columns -> exactly 20 degrees
     paper = edjo.find_edjos(f, lat, lon, min_length_km=0).n_objects[0]
     strict = edjo.find_edjos(f, lat, lon, min_length_km=0, inclusive_thresholds=False).n_objects[0]
-    published = edjo.find_edjos(f, lat, lon, params=edjo.EDJOParams.published(min_length_km=0)).n_objects[0]
-    assert (paper, strict, published) == (1, 0, 0)
+    assert (paper, strict) == (1, 0)
 
 
-@pytest.mark.parametrize("method", ["geodesic", "legacy"])
-def test_length_threshold_inclusive_by_default(method):
+def test_length_threshold_inclusive_by_default():
     """An object exactly L* long is kept with the default (>=) and rejected with the published strict test."""
     lat, lon = make_grid(2.0)
     f = jet(lat, lon, L=8, W=5)
-    kw = dict(length_method=method, min_zonal_extent_deg=0)
+    kw = dict(min_zonal_extent_deg=0)
     L = edjo.find_edjos(f, lat, lon, min_length_km=0, **kw).objects[0][0]["length_km"]
     keep = edjo.find_edjos(f, lat, lon, min_length_km=L, **kw).n_objects[0]
     drop = edjo.find_edjos(f, lat, lon, min_length_km=L, inclusive_thresholds=False, **kw).n_objects[0]
@@ -99,34 +97,52 @@ def test_zonal_inclusive_deprecated_alias():
     assert p.inclusive_thresholds is False and p.zonal_inclusive is None
 
 
-def test_defaults_and_published_preset():
-    d, p = edjo.EDJOParams(), edjo.EDJOParams.published()
-    assert (d.inclusive_thresholds, d.length_method, d.physical_metric) == (True, "geodesic", False)
-    assert (p.inclusive_thresholds, p.length_method, p.physical_metric) == (False, "legacy", False)
-    assert edjo.EDJOParams.published(ucrit=10).ucrit == 10
+def test_defaults():
+    d = edjo.EDJOParams()
+    assert (d.ucrit, d.min_length_km, d.min_zonal_extent_deg, d.inclusive_thresholds) == (8.0, 1661.0, 20.0, True)
+
+
+@pytest.mark.parametrize("name", ["length_method", "physical_metric"])
+def test_removed_options_raise_clearly(name):
+    lat, lon = make_grid(2.0)
+    with pytest.raises(TypeError, match="removed in edjo 3.0"):
+        edjo.find_edjos(jet(lat, lon), lat, lon, **{name: "geodesic"})
+    with pytest.raises(TypeError, match="removed in edjo 3.0"):
+        edjo.object_geometry(jet(lat, lon), lat, lon, **{name: True})
 
 
 @pytest.mark.parametrize("lat_c", [45, 65])
-def test_physical_metric_recovers_true_tilt(lat_c):
+def test_tilt_is_the_map_angle(lat_c):
+    """A straight band tilted 20 degrees on the lat/lon map has tilt 20 at any latitude."""
     lat, lon = make_grid(0.25)
     LAT, LON = np.meshgrid(lat, lon, indexing="ij")
-    c, t = np.cos(np.radians(lat_c)), np.radians(20)
-    x, y = (LON + 30) * c, LAT - lat_c
+    t = np.radians(20)
+    x, y = LON + 30, LAT - lat_c
     u, v = x * np.cos(t) + y * np.sin(t), -x * np.sin(t) + y * np.cos(t)
     f = 20 * np.exp(-((u / 14) ** 2) - (v / 3.5) ** 2) - 1
-    kw = dict(min_length_km=0, min_zonal_extent_deg=0)
-    phys = edjo.find_edjos(f, lat, lon, physical_metric=True, **kw).largest.alpha[0]
-    ang = edjo.find_edjos(f, lat, lon, physical_metric=False, **kw).largest.alpha[0]
-    assert edjo.find_edjos(f, lat, lon, **kw).largest.alpha[0] == ang  # off by default
-    assert abs(phys - 20) < 1
-    assert abs(ang - np.degrees(np.arctan(np.tan(t) * c))) < 1
+    a = edjo.find_edjos(f, lat, lon, min_length_km=0, min_zonal_extent_deg=0).largest.alpha[0]
+    assert abs(a - 20) < 1
+
+
+def test_broad_high_latitude_jet_stays_zonal():
+    """A zonal object 40 degrees long and 18 degrees deep at 62N is shorter east-west than north-south in km
+    (cos 62 = 0.47); with cos(lat)-scaled moments its axis turned meridional. On the map it stays zonal, and the
+    length is measured along that axis."""
+    lat, lon = make_grid(1.0)
+    LAT, LON = np.meshgrid(lat, lon, indexing="ij")
+    f = 20 * np.exp(-(((LON + 30) / 20) ** 4) - ((LAT - 62) / 9) ** 4) - 1
+    o = edjo.find_edjos(f, lat, lon, min_length_km=0).objects[0][0]
+    assert abs(o["alpha"]) < 1
+    g = edjo.object_geometry(f, lat, lon, min_length_km=0)["objects"][0]
+    (la0, la1), _ = g["geometry"]["ends"]
+    assert abs(la0 - la1) < 0.5  # the length line runs east-west
 
 
 def test_geodesic_length_hemisphere_symmetric(grid2):
     lat, lon = grid2
     w = random_winds(80, lat, lon, seed=3)
-    a = edjo.find_edjos(w, lat, lon, length_method="geodesic")
-    b = edjo.find_edjos(w[:, ::-1, :], -lat[::-1], lon, length_method="geodesic")
+    a = edjo.find_edjos(w, lat, lon)
+    b = edjo.find_edjos(w[:, ::-1, :], -lat[::-1], lon)
     np.testing.assert_array_equal(a.n_objects, b.n_objects)
     np.testing.assert_allclose(a.all.length_km, b.all.length_km, rtol=1e-9)
 
@@ -136,7 +152,7 @@ def test_geodesic_length_of_a_bar():
     f = np.full((len(lat), len(lon)), -1.0)
     i = np.argmin(abs(lat - 45))
     f[i - 1 : i + 2, 10:51] = 15.0  # 41 columns: cell edges span 41 degrees of longitude
-    r = edjo.find_edjos(f, lat, lon, length_method="geodesic", min_length_km=0)
+    r = edjo.find_edjos(f, lat, lon, min_length_km=0)
     expected = edjo.grid.geodesic_km(45, -50.5, 45, -9.5)
     assert abs(r.all.length_km[0] / expected - 1) < 0.005
 
@@ -162,7 +178,7 @@ def test_default_min_length_auto():
 
 def test_invalid_params():
     with pytest.raises(ValueError):
-        edjo.EDJOParams(length_method="nope")
+        edjo.EDJOParams(ucrit="nope")
     lat, lon = make_grid(2.0)
     with pytest.raises(ValueError):
         edjo.find_edjos(jet(lat, lon), lat, lon, ucrit=-1)

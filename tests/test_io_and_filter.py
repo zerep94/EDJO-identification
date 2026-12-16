@@ -66,7 +66,7 @@ def test_open_wind_and_cli(tmp_path):
     out = tmp_path / "res.nc"
     assert main([str(src), "-o", str(out)]) == 0
     assert xr.open_dataset(out).n_objects.values.tolist() == [1] * 5
-    assert main([str(src), "-o", str(tmp_path / "res.csv"), "--length-method", "geodesic"]) == 0
+    assert main([str(src), "-o", str(tmp_path / "res.csv"), "--min-length", "auto"]) == 0
 
 
 def test_parallel_matches_serial(grid2):

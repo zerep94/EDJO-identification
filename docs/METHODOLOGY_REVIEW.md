@@ -14,9 +14,24 @@ small (about 1% of length-check decisions). The largest *methodological* caveat 
 in map (angular) coordinates, which shrinks the apparent tilt of high-latitude jets. That is a defensible definition
 but it should be stated, because it creates a latitude dependence in α that is geometric rather than physical.
 
-The package's defaults apply the corrections C3 and C5 (the method as the paper describes it). M1 stays opt-in:
-true-distance moments can turn the major axis of broad high-latitude objects meridional. `EDJOParams.published()` turns them off and reproduces the published code exactly, so published numbers
-stay reproducible.
+The package applies the corrections C3 and C5 (the method as the paper describes it).
+
+**Update for 3.0: one way of measuring an object.** Versions 2.x kept C3 and M1 as switches (`length_method`,
+`physical_metric`, `EDJOParams.published()`). Version 3.0 removed them, so the tilt and the length are always
+measured on the same axis: the wind-weighted moment major axis on the latitude/longitude map. The evidence, from
+every candidate object on ERA5 DJF 1979/80–2019/20, 60°W–0° (`analysis/length_tilt_comparison.py`, run with 2.1):
+
+* *Legacy length axis (C3).* The published code's unweighted pixel-space axis differs from the reported tilt by a
+  median of 0.6° (> 10° for 0.1% of objects, all near-round), the two lengths correlate at r = 1.00, and the jet
+  catalogue changes on 0.5% of days. A second axis definition, without a change in results.
+* *cos φ metric (M1).* It steepens 98% of tilts (jet mean 8° → 14°, s.d. 11° → 19°; > 10° change on 30% of days) and
+  raises r(φ, α) from 0.21 to 0.27, so it adds latitude dependence rather than removing it. For broad or compact
+  high-latitude objects the east-west spread, multiplied by cos²φ, drops below the north-south spread and the axis
+  turns meridional although the flow is zonal: |α| > 60° for 2.3% of objects (median 59°N) against 0.1% on the map,
+  and 38% of objects with major/minor < 2 change by > 20°. For a jet, the useful axis is the along-flow direction,
+  which the map moments keep at every latitude.
+
+The sections below are the 2.x review, kept as written. The published code stays reproducible through `legacy/`.
 
 ## Summary
 
@@ -27,11 +42,11 @@ stay reproducible.
 | R3 | No-object days stored as `0`, not missing | Depends on analysis | **High** if averaged | NaN in new outputs |
 | C1 | `ucrit="daily mean"` frozen at the first day's value | None (not used) | **High** | Fixed |
 | C2 | Zonal extent wrong for domains crossing 0° longitude | None | **High** | Fixed |
-| C3 | Length check differs from the paper's description | Low (≈1% of decisions at 2°) | Low–medium | `length_method="geodesic"` (default) |
+| C3 | Length check differs from the paper's description | Low (≈1% of decisions at 2°) | Low–medium | Fixed: the paper's length is the only one (3.0) |
 | C4 | Length check depends on latitude ordering of the input | None (ERA5) | Low–medium (CMIP) | Fixed (input re-ordered) |
 | C5 | Length and zonal-extent tests are strict (`>`), paper says `≥` | Low (+3% objects at 2°) | Low | `inclusive_thresholds=True` (default) |
 | C6 | Degenerate-tilt branch returns radians | Negligible | Negligible | Fixed (NaN) |
-| M1 | Tilt and axis lengths measured in map coordinates | Medium (interpretation) | Medium | `physical_metric=True` (opt-in) |
+| M1 | Tilt and axis lengths measured in map coordinates | Medium (interpretation) | Medium | Kept and documented; the cos φ option was removed in 3.0 (see the update above) |
 | M2 | Objects truncated at the domain edge | Medium | Medium | `touches_boundary` flag |
 | M3 | Thresholds tied to domain and grid | Low | Medium | `min_length_km="auto"`; regrid advice |
 | M4 | Filter details | Negligible | Low | Documented |
@@ -92,13 +107,13 @@ outline on cell edges, true coordinates), on 450 realistic objects:
 | 0.25°| 1.002 | 0.99–1.02 | 0% |
 
 So the published statistics are barely affected, but the code's L is a slightly inflated, grid-dependent length.
-`length_method="geodesic"` implements the paper's description.
+The package implements the paper's description (in 2.x as `length_method="geodesic"`; since 3.0 the only length).
 
 **C4 — dependence on latitude ordering.** Because of point 3 above, the legacy length assumes ERA5's layout (latitude
 descending from the pole-most row). Feeding the same data with ascending latitude, which is common in CMIP model
 output, changed the number of objects on 13 of 800 days (561 → 566). The same happens for Southern Hemisphere domains.
 Moments are unaffected. The package re-orders every input to a canonical layout, so results no longer depend on file
-ordering; with `length_method="geodesic"`, Northern and mirrored Southern Hemisphere data also give identical results.
+ordering; with the paper's length, Northern and mirrored Southern Hemisphere data also give identical results.
 
 **C5 — strict zonal threshold.** `if zonal_length() <= 20: reject` keeps only objects wider than 20°, whereas the
 paper states `L_λ ≥ L*_λ`. Because extents on a 2° grid are multiples of 2°, objects spanning exactly 11 columns are
@@ -132,7 +147,8 @@ reported as more zonal the further poleward the jet is, which feeds into any φ�
 or responses in Anderson et al. 2025); and `major_axis_length`/`minor_axis_length`, reported in km, overstate east–west
 extent by 1/cos φ (×1.37 at 45°N, ×2.2 at 65°N). The area weighting and centre of mass are unaffected. This is a
 definitional choice rather than a bug, but the paper should say α is a map angle, and anyone interpreting axis lengths
-as distances should use `physical_metric=True`.
+as distances should convert east-west extent with cos φ. (2.x offered `physical_metric=True` for this; on ERA5 it
+turned broad high-latitude objects meridional, so 3.0 removed it: see the update at the top.)
 
 Related: the factor 3 in the axis lengths (3 × RMS spread) is not defined in the paper; for a uniform ellipse the full
 axis is 4 × RMS. Worth documenting if those quantities are used.

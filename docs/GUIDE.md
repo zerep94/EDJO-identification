@@ -49,7 +49,7 @@ Plotting scripts in `examples/` also use `matplotlib`, and the maps use `cartopy
 ### Check the installation
 
 ```bash
-edjo --version              # prints e.g. 2.1.0
+edjo --version              # prints e.g. 3.0.0
 python -c "import edjo; print(edjo.__version__)"
 pytest                      # from a local copy: runs the test suite (about 30 s)
 ```
@@ -136,20 +136,17 @@ edjo --help                       # every option
 
 ## 5. Settings
 
-The defaults follow the method as described in the paper:
+There is one way of measuring an object, the method described in the paper:
 
-* an object is kept if its **length L ≥ 1661 km** and its **zonal extent ≥ 20°**;
-* **L** is the great-circle distance along the major axis through the wind-weighted centre of mass;
-* tilt and axes come from the moments on the latitude/longitude map.
+* **tilt** (α) and the axes come from the wind- and area-weighted moments on the latitude/longitude map, so α is the
+  angle of the jet as drawn on a lat/lon map;
+* **L** is the great-circle distance along that same major axis, through the wind-weighted centre of mass, between
+  the points where it leaves the object, so the tilt and the length are measured on the same axis;
+* an object is kept if **L ≥ L*** (1661 km) and its **zonal extent ≥ L*λ** (20°).
 
-To reproduce the **published results exactly**, use the published code's settings:
-
-```python
-res = edjo.find_edjos(u, lowpass_filter=True, params=edjo.EDJOParams.published())
-```
-
-or `edjo ... --published` on the command line. On ERA5 DJF 1979/80–2019/20 the two differ on 79 of 3701 days in the
-number of objects; mean latitude, tilt and strength change by less than 0.2°, 0.1° and 0.1 m/s.
+Only the thresholds can be changed. To reproduce the **published numbers exactly**, run the scripts in `legacy/` or
+edjo 2.1 (`EDJOParams.published()`); on ERA5 DJF 1979/80–2019/20 the two differ on 79 of 3701 days in the number of
+objects, and mean latitude, tilt and strength change by less than 0.2°, 0.1° and 0.1 m/s.
 
 Individual settings can be passed as keywords, e.g. `find_edjos(u, ucrit=10, min_length_km="auto")`:
 
@@ -159,8 +156,6 @@ Individual settings can be passed as keywords, e.g. `find_edjos(u, ucrit=10, min
 | `min_length_km` | `1661` | Minimum length L*; `"auto"` derives it from the domain as the paper does |
 | `min_zonal_extent_deg` | `20` | Minimum zonal extent L*λ (degrees) |
 | `inclusive_thresholds` | `True` | `≥` for both tests (paper); `False` uses `>` (published code) |
-| `length_method` | `"geodesic"` | `"legacy"` reproduces the published code's pixel-based length |
-| `physical_metric` | `False` | `True` measures tilt and axes on the sphere; not recommended for tilt (see the methodology review) |
 | `lowpass_filter` | `False` | Apply the 61-day Lanczos filter with a 10-day cut-off |
 | `n_jobs` | `1` | Worker processes; `-1` all cores, `-2` all but one |
 
@@ -204,13 +199,13 @@ including them as zeros pulls the mean DJF latitude about 0.7–0.8° south.
 
 ## 7. Plot individual objects
 
-`edjo.object_geometry` returns the outline, axes and length end points of every candidate object on one day, for
-both length methods:
+`edjo.object_geometry` returns the outline, axes and length end points of every candidate object on one day,
+accepted or not:
 
 ```python
 g = edjo.object_geometry(u_filtered_day, lat, lon)          # one 2-D (lat, lon) field
 for o in g["objects"]:
-    print(o["phibar"], o["alpha"], o["geodesic"]["length_km"], o["geodesic"]["accepted"])
+    print(o["phibar"], o["alpha"], o["length_km"], o["accepted"])   # o["geometry"]["ends"]: length end points
 ```
 
 Ready-made scripts in `examples/`:
@@ -219,7 +214,7 @@ Ready-made scripts in `examples/`:
 |---|---|
 | `era5_north_atlantic.py` | the paper's ERA5 analysis, end to end |
 | `era5_paper_figures.py results.nc outdir/` | DJF distributions, scatter plots and time series from a results file |
-| `plot_edjo_objects.py outdir/ --era5 U.nc` | maps of chosen days: outlines, axes and length end points, published code vs default |
+| `plot_edjo_objects.py outdir/ --era5 U.nc` | maps of chosen days: outlines, axes and the line the length is measured along |
 
 ## 8. Troubleshooting
 
@@ -231,7 +226,8 @@ Ready-made scripts in `examples/`:
 | `west must be less than east` | `lon_bounds` are `(west, east)` in -180..180, e.g. `(-60, 0)`; domains crossing 180° are not supported. |
 | Scripts restart or hang with `n_jobs` on macOS/Windows | Put the code under `if __name__ == "__main__":`. |
 | Fewer days than in the input | The low-pass filter drops 30 days at each end. |
-| Results differ slightly from the paper | Use `EDJOParams.published()`, a 2° grid and, to match to the last digit, the original `cdo gridarea` file (`area=`). |
+| Results differ slightly from the paper | The paper's code measured length along a different axis (see §5): use `legacy/` or edjo 2.1, a 2° grid and, to match to the last digit, the original `cdo gridarea` file (`area=`). |
+| `'length_method' was removed in edjo 3.0` (or `physical_metric`, `--published`) | These options were removed: there is one way of measuring tilt and length. Drop the argument. |
 
 ## 9. Cite
 

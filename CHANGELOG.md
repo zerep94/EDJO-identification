@@ -1,6 +1,25 @@
 # Changelog
 
-## Unreleased
+## Unreleased (3.0.0)
+
+### Removed (breaking)
+- **One way of measuring an object.** `length_method` and `physical_metric` (and `EDJOParams.published()`, CLI
+  `--published`, `--length-method`, `--physical-metric`) are gone. Tilt and axes always come from the wind- and
+  area-weighted moments on the latitude/longitude map, and the length is always the great-circle distance along
+  that same axis through the wind-weighted centre of mass, so the tilt and the line the length is measured along
+  are the same axis. The thresholds (`ucrit`, `min_length_km`, `min_zonal_extent_deg`, `inclusive_thresholds`) are
+  unchanged. Passing a removed option raises an error that says why.
+  - The legacy (published code) length measured along a separate, unweighted pixel-space axis. On ERA5 DJF
+    1979/80-2019/20, 60W-0, it differs from the reported tilt by a median of 0.6 degrees and changes the jet on
+    0.5% of days, so it added a second definition without changing results.
+  - The physical metric scales east-west distances by cos(latitude). It steepens almost every tilt (jet mean
+    8 -> 14 degrees, s.d. 11 -> 19 degrees; > 10 degrees change on 30% of days) and mixes latitude into tilt. For
+    broad or compact high-latitude objects the north-south spread then exceeds the east-west spread and the axis
+    turns meridional although the flow is zonal: |tilt| > 60 degrees for 2.3% of objects (median 59 N) against
+    0.1% on the map; 38% of objects with major/minor < 2 change by > 20 degrees.
+  - Reproducing the published numbers exactly: `legacy/` in the repository, or edjo 2.x.
+- `object_geometry` objects hold `length_km`, `geometry` (centroid, outline, length end points `ends`) and
+  `accepted` directly, instead of one entry per length method (`o["legacy"]`, `o["geodesic"]`).
 
 ### Added
 - `EDJOResults.primary(jump_penalty=0.05)` / `primary_index()`: one object per day chosen for continuity, so the

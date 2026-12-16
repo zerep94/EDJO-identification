@@ -1,3 +1,5 @@
+# Requires edjo 2.x (pip install "edjo<3"): part of the 2.x methodology review, which compared the published code's
+# length measure and the cos(latitude) metric with the paper's method; both options were removed in 3.0.
 import sys, warnings, numpy as np
 warnings.filterwarnings('ignore'); sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[1] / 'src'))
 import edjo

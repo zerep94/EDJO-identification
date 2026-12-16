@@ -55,11 +55,9 @@ def load(path):
     df["n_objects"] = ds.n_objects.values[keep]
     df["winter"] = winter[keep]
     a = ds.attrs
-    published = a.get("param_length_method") == "legacy" and a.get("param_physical_metric") == "False"
-    df.attrs["settings"] = ("published code, EDJOParams.published()" if published
-                            else f"edjo defaults: length_method={a.get('param_length_method')}, "
-                                 f"physical_metric={a.get('param_physical_metric')}, "
-                                 f"inclusive_thresholds={a.get('param_inclusive_thresholds')}")
+    df.attrs["settings"] = (f"edjo: U* = {a.get('param_ucrit')} m/s, L* = {a.get('param_min_length_km')} km, "
+                            f"L*λ = {a.get('param_min_zonal_extent_deg')}°, "
+                            f"inclusive_thresholds={a.get('param_inclusive_thresholds')}")
     return df
 
 

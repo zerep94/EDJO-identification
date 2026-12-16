@@ -25,11 +25,6 @@ def main():
 
     res.to_netcdf("edjo_era5.nc")
 
-    # The defaults follow the paper's method with distances on the sphere; EDJOParams.published() reproduces the
-    # published code exactly (see docs/METHODOLOGY_REVIEW.md for the differences).
-    pub = edjo.find_edjos(u, lowpass_filter=True, n_jobs=-1, params=edjo.EDJOParams.published())
-    print("objects, default vs published code:", res.n_objects.sum(), pub.n_objects.sum())
-
 
 if __name__ == "__main__":
     main()
