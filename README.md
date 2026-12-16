@@ -5,7 +5,7 @@ its latitude, longitude, tilt, strength and size using two-dimensional moment an
 
 ![One EDJO on 25 January 2020: the object outline over the filtered wind, its centre of mass, major and minor axes, and the length line](docs/images/example_day.png)
 
-*An example day (ERA5, 25 January 2020, 10-day low-pass 850 hPa zonal wind): one EDJO at 53.6°N with a tilt of 8°.
+*An example day (ERA5, 25 January 2020, 10-day low-pass 850 hPa zonal wind): one EDJO at 53.6°N with a tilt of 8°, its centre of mass and its major and minor axes.
 Made with `examples/plot_edjo_objects.py`. Contains modified Copernicus Climate Change Service information (2020).*
 
 This is the method of

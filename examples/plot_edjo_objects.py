@@ -1,8 +1,8 @@
-"""Maps of individual EDJOs: what the algorithm measures.
+"""Maps of individual EDJOs.
 
-For each day: filtered U850, the U* contour, every candidate object's outline (solid = accepted, dashed =
-rejected), the wind-weighted centre of mass, the major and minor axes from the moments (the major axis is the tilt),
-and the line the length is measured along, which is the same axis, between the points where it leaves the object.
+For each day: filtered U850 on the paper's conic projection, the U* contour, each EDJO's outline, its wind-weighted
+centre of mass and its major and minor axes from the moments (the angle of the major axis is the tilt). Rejected
+candidate objects, if any, are drawn dashed.
 
 Usage::
 
@@ -17,7 +17,6 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.path as mpath  # noqa: E402
-import matplotlib.patheffects as pe  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
@@ -30,7 +29,7 @@ try:
 except ImportError:  # maps without coastlines
     ccrs = None
 
-BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
+BLUE, AQUA = "#257de0", "#00b894"
 INK, INK2, SURFACE = "#191919", "#666666", "#ffffff"
 plt.rcParams.update({"font.size": 8.5, "axes.titlesize": 9.5, "text.color": INK, "savefig.dpi": 200,
                      "savefig.bbox": "tight", "figure.facecolor": SURFACE})
@@ -56,55 +55,38 @@ def dense(la, lo, n=60):
 
 
 def draw_panel(ax, tr, u, geo, params, ucrit=8.0):
+    """Wind, U* contour, object outlines (solid accepted, dashed rejected), centres of mass and moment axes.
+    Returns the filled contours and whether any rejected object was drawn."""
     lat, lon = geo["lat"], geo["lon"]
     vmax = 2 * np.ceil(max(20.0, float(np.nanmax(np.abs(u)))) / 2)  # symmetric about zero: easterlies too
     cf = ax.contourf(lon, lat, u, levels=np.arange(-vmax, vmax + 2, 2), cmap="RdBu_r", extend="both", **tr)
     ax.contour(lon, lat, u, levels=[ucrit], colors=INK2, linewidths=0.8, **tr)
-    if ccrs:  # the map is the domain itself, out to the cell edges, so its edges follow meridians and parallels
-        hx, hy = abs(lon[1] - lon[0]) / 2, abs(lat[1] - lat[0]) / 2
-        w, e, s_, n = lon.min() - hx, lon.max() + hx, lat.min() - hy, lat.max() + hy
+    if ccrs:  # the map is exactly the data domain, so its edges follow meridians and parallels
+        w, e, s_, n = lon.min(), lon.max(), lat.min(), lat.max()
         xs, ys = np.linspace(w, e, 100), np.linspace(s_, n, 100)
         edge = np.vstack([np.column_stack([xs, np.full(100, s_)]), np.column_stack([np.full(100, e), ys]),
                           np.column_stack([xs[::-1], np.full(100, n)]), np.column_stack([np.full(100, w), ys[::-1]])])
         ax.set_extent([w, e, s_, n], crs=ccrs.PlateCarree())
         ax.set_boundary(mpath.Path(edge), transform=ccrs.PlateCarree())
-        lab = dict(transform=ccrs.PlateCarree(), fontsize=7.5, color=INK2)  # latitudes left, longitudes along the bottom
+        lab = dict(transform=ccrs.PlateCarree(), fontsize=8, color=INK2)  # latitudes left, longitudes along the bottom
         for y in range(int(np.ceil(s_ / 10) * 10), int(n) + 1, 10):
             ax.text(w - 1, y, f"{y}°N", ha="right", va="center", **lab)
         for x in range(int(np.ceil(w / 20) * 20), int(e) + 1, 20):
             if w + 5 < x < e - 5:
-                ax.text(x, s_ - 1.5, f"{abs(x)}°{'W' if x < 0 else 'E' if x > 0 else ''}", ha="center", va="top", **lab)
-    lines, small = [], []
-    for k, o in enumerate(geo["objects"]):
-        g, acc = o["geometry"], o["accepted"]
-        style = dict(color=INK, lw=1.8, ls="-") if acc else dict(color=INK, lw=1.0, ls=(0, (3, 2)))
-        # outline: the cells of the object, at cell edges
-        ax.contour(lon, lat, o["mask"].astype(float), levels=[0.5], colors=style["color"], linewidths=style["lw"],
-                   linestyles=[style["ls"]], **tr)
-        if not o["zonal_ok"]:
-            small.append(k + 1)
+                ax.text(x, s_ - 1, f"{abs(x)}°{'W' if x < 0 else 'E' if x > 0 else ''}", ha="center", va="top", **lab)
+    rejected = False
+    for o in geo["objects"]:
+        acc = o["accepted"]
+        rejected |= not acc
+        ax.contour(lon, lat, o["mask"].astype(float), levels=[0.5], colors=INK, linewidths=1.8 if acc else 1.0,
+                   linestyles=["-" if acc else (0, (3, 2))], **tr)
+        if not acc:
             continue
-        # moment axes through the wind-weighted centre of mass
-        c = np.array([o["lambdabar"], o["phibar"]])
-        for name, col in (("major", BLUE), ("minor", AQUA)):
+        for name, col in (("major", BLUE), ("minor", AQUA)):  # moment axes through the wind-weighted centre of mass
             la, lo = dense(*o["axes"][name])
-            ax.plot(lo, la, color=col, lw=3.5, solid_capstyle="round", zorder=4, **tr)  # over the length line
-        ax.plot(*c, "o", ms=6, color=INK, mec=SURFACE, mew=1.2, zorder=6, **tr)
-        # length line and end points
-        if "ends" in g:
-            la, lo = g["ends"]
-            ax.plot(dense(la, lo)[1], dense(la, lo)[0], color=ORANGE, lw=1.6, zorder=3, path_effects=[pe.withStroke(linewidth=3.4, foreground=SURFACE)],
-                    **tr)
-            ax.plot(lo, la, "o", ms=6, color=ORANGE, mec=SURFACE, mew=1.2, zorder=7, **tr)
-        L = o["length_km"]
-        lines.append(f"{'●' if acc else '○'} #{k + 1} at {o['phibar']:.1f}°N: L = {L:,.0f} km, "
-                     f"Lλ = {o['zonal_extent_deg']:.0f}°, α = {o['alpha']:.1f}° → {'accepted' if acc else 'rejected'}")
-        ax.text(c[0], c[1] + 1.2, f"#{k + 1}", fontsize=8, ha="center", color=INK, zorder=9,
-                bbox=dict(facecolor=SURFACE, edgecolor="none", alpha=0.7, pad=0.5), **tr)
-    if small:
-        op = "<" if params.inclusive_thresholds else "≤"
-        lines.append(f"○ + {len(small)} small component(s) with Lλ {op} 20°: rejected before the length test")
-    return cf, lines
+            ax.plot(lo, la, color=col, lw=3.5, solid_capstyle="round", zorder=4, **tr)
+        ax.plot(o["lambdabar"], o["phibar"], "o", ms=6, color=INK, mec=SURFACE, mew=1.2, zorder=6, **tr)
+    return cf, rejected
 
 
 def plot_day(u, lat, lon, area, title, out, note="", coast=True, params=None):
@@ -113,26 +95,22 @@ def plot_day(u, lat, lon, area, title, out, note="", coast=True, params=None):
     lat_c, lon_c = geo["lat"], geo["lon"]
     order_lat, order_lon = np.argsort(-np.asarray(lat)), np.argsort(((np.asarray(lon) + 180) % 360) - 180)
     u_can = np.asarray(u)[order_lat][:, order_lon]
-    fig = plt.figure(figsize=(9.6, 6.4))
+    fig = plt.figure(figsize=(9.5, 7.6))
     ax, tr = new_axes(fig, 111, coast)
-    fig.subplots_adjust(left=0.07, right=0.6, top=0.86, bottom=0.1)
-    cf, lines = draw_panel(ax, tr, u_can, dict(geo, lat=lat_c, lon=lon_c), params)
-    fig.colorbar(cf, ax=ax, orientation="horizontal", shrink=0.85, pad=0.07, aspect=40,
+    fig.subplots_adjust(left=0.04, right=0.68, top=0.9, bottom=0.04)
+    cf, rejected = draw_panel(ax, tr, u_can, dict(geo, lat=lat_c, lon=lon_c), params)
+    fig.colorbar(cf, ax=ax, orientation="horizontal", shrink=0.8, pad=0.05, aspect=40,
                  label="filtered U850 (m s$^{-1}$)")
-    legend = [plt.Line2D([], [], color=INK, lw=1.8, label="accepted object"),
-              plt.Line2D([], [], color=INK, lw=1, ls=(0, (3, 2)), label="rejected object"),
-              plt.Line2D([], [], color=INK2, lw=0.8, label=f"U* = {params.ucrit:g} m/s"),
-              plt.Line2D([], [], marker="o", color=INK, lw=0, label="centre of mass ($\\bar\\lambda, \\bar\\phi$)"),
-              plt.Line2D([], [], color=BLUE, lw=3.5, label="major axis, ±½ axis length\n(its angle is the tilt α)"),
-              plt.Line2D([], [], color=AQUA, lw=3.5, label="minor axis, ±½ axis length"),
-              plt.Line2D([], [], color=ORANGE, lw=1.6, marker="o", label="length L: along the major axis,\nto the outline")]
-    fig.legend(handles=legend, loc="upper left", bbox_to_anchor=(0.6, 0.8), frameon=False, fontsize=8.5,
-               labelspacing=0.9)
-    fig.text(0.61, 0.4, "\n".join(lines) or "no candidate objects", va="top", fontsize=8.5, family="DejaVu Sans")
-    fig.suptitle(title + (f"\n{note}" if note else ""), x=0.02, ha="left", fontsize=10.5, y=0.99)
-    op = "≥" if params.inclusive_thresholds else ">"
-    fig.text(0.02, 0.925 if note else 0.945, f"Accepted if L {op} L* = {geo['min_length_km']:.0f} km and "
-             f"Lλ {op} Lλ* = {params.min_zonal_extent_deg:g}°.", fontsize=8, color=INK2)
+    legend = [plt.Line2D([], [], color=INK, lw=1.8, label="EDJO")]
+    if rejected:
+        legend.append(plt.Line2D([], [], color=INK, lw=1, ls=(0, (3, 2)), label="rejected object"))
+    legend += [plt.Line2D([], [], color=INK2, lw=0.8, label=f"U* = {params.ucrit:g} m/s"),
+               plt.Line2D([], [], marker="o", color=INK, lw=0, label="centre of mass ($\\bar\\lambda, \\bar\\phi$)"),
+               plt.Line2D([], [], color=BLUE, lw=3.5, label="major axis length\n(its angle is the tilt α)"),
+               plt.Line2D([], [], color=AQUA, lw=3.5, label="minor axis length")]
+    fig.legend(handles=legend, loc="center left", bbox_to_anchor=(0.69, 0.55), frameon=False, fontsize=9.5,
+               labelspacing=1.0)
+    fig.suptitle(title + (f"\n{note}" if note else ""), x=0.04, ha="left", fontsize=11, y=0.985)
     fig.savefig(out)
     plt.close(fig)
 
