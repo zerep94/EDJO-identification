@@ -144,8 +144,8 @@ There is one way of measuring an object, the method described in the paper:
   the points where it leaves the object, so the tilt and the length are measured on the same axis;
 * an object is kept if **L ≥ L*** (1661 km) and its **zonal extent ≥ L*λ** (20°).
 
-Only the thresholds can be changed. To reproduce the **published numbers exactly**, run the scripts in `legacy/` or
-edjo 2.1 (`EDJOParams.published()`); on ERA5 DJF 1979/80–2019/20 the two differ on 79 of 3701 days in the number of
+Only the thresholds can be changed. To reproduce the **published numbers exactly**, run the scripts in `legacy/`; on
+ERA5 DJF 1979/80–2019/20 the two differ on 79 of 3701 days in the number of
 objects, and mean latitude, tilt and strength change by less than 0.2°, 0.1° and 0.1 m/s.
 
 Individual settings can be passed as keywords, e.g. `find_edjos(u, ucrit=10, min_length_km="auto")`:
@@ -226,8 +226,7 @@ Ready-made scripts in `examples/`:
 | `west must be less than east` | `lon_bounds` are `(west, east)` in -180..180, e.g. `(-60, 0)`; domains crossing 180° are not supported. |
 | Scripts restart or hang with `n_jobs` on macOS/Windows | Put the code under `if __name__ == "__main__":`. |
 | Fewer days than in the input | The low-pass filter drops 30 days at each end. |
-| Results differ slightly from the paper | The paper's code measured length along a different axis (see §5): use `legacy/` or edjo 2.1, a 2° grid and, to match to the last digit, the original `cdo gridarea` file (`area=`). |
-| `'length_method' was removed in edjo 3.0` (or `physical_metric`, `--published`) | These options were removed: there is one way of measuring tilt and length. Drop the argument. |
+| Results differ slightly from the paper | The paper's code measured length along a different axis (see §5): use `legacy/`, a 2° grid and, to match to the last digit, the original `cdo gridarea` file (`area=`). |
 
 ## 9. Cite
 

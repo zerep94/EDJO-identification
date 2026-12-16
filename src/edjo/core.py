@@ -10,7 +10,7 @@ import numpy as np
 from .detect import GridContext, describe_day, detect_day
 from .filtering import filter_margin, lowpass
 from .grid import canonicalise, grid_cell_area
-from .params import EDJOParams, check_removed
+from .params import EDJOParams
 from .results import EDJOResults
 
 
@@ -67,7 +67,6 @@ def find_edjos(
     -------
     :class:`EDJOResults`
     """
-    check_removed(param_kwargs)
     u, lat, lon, time, area = _unpack(u, lat, lon, time, area)
     if params is None:
         params = EDJOParams(**param_kwargs)
@@ -127,7 +126,6 @@ def object_geometry(u, lat=None, lon=None, area=None, params: Optional[EDJOParam
     :func:`edjo.detect.describe_day`: accepted and rejected objects, each with its outline, axes, length end points
     and whether it is accepted.
     """
-    check_removed(param_kwargs)
     u, lat, lon, _, area = _unpack(u, lat, lon, None, area)
     u = np.squeeze(u)
     if u.ndim != 2:

@@ -17,11 +17,6 @@ class EDJOParams:
     points where it leaves the object's footprint (cell edges). The tilt and the line the length is measured along
     are therefore the same axis. Only the thresholds below can be changed.
 
-    Versions before 3.0 also offered the published code's pixel-based length (``length_method="legacy"``) and
-    moments with east-west distances scaled by cos(latitude) (``physical_metric=True``); see the changelog and
-    ``docs/METHODOLOGY_REVIEW.md`` for why they were removed. ``legacy/`` keeps the published code for reproducing
-    the paper's numbers exactly.
-
     Parameters
     ----------
     ucrit : float or ``"daily_mean"``
@@ -58,16 +53,3 @@ class EDJOParams:
         if isinstance(self.min_length_km, str) and self.min_length_km != "auto":
             raise ValueError("min_length_km must be a number or 'auto'")
 
-
-REMOVED = {
-    "length_method": "the length is always the great-circle distance along the moment major axis (the paper's method)",
-    "physical_metric": "tilt and axes are always taken on the latitude/longitude map",
-}
-
-
-def check_removed(kwargs) -> None:
-    """Clear error for options removed in 3.0, instead of the dataclass's 'unexpected keyword argument'."""
-    for k in REMOVED:
-        if k in kwargs:
-            raise TypeError(f"'{k}' was removed in edjo 3.0: {REMOVED[k]}. For the published code's exact numbers, "
-                            "use legacy/ in the repository or edjo 2.x.")

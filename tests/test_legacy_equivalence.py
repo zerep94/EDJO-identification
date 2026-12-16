@@ -1,9 +1,8 @@
 """The object diagnostics must reproduce the published code (legacy/) to round-off.
 
-Since 3.0 the package has one length measure (along the moment major axis), while the published code measured along
-a separate pixel-space axis, so the length check is switched off on both sides (L* < 0) and the published strict
-zonal test is used: both then keep the same objects, whose moments (latitude, longitude, tilt, intensity, mass, area,
-axes) must agree. The two length measures are compared on ERA5 in analysis/length_tilt_comparison.py (edjo 2.1).
+The package measures length along the moment major axis, the published code along a separate pixel-space axis, so
+the length check is switched off on both sides (L* < 0) and the published strict zonal test is used: both then keep
+the same objects, whose moments (latitude, longitude, tilt, intensity, mass, area, axes) must agree.
 
 Needs the repository checkout (legacy/ and benchmarks/) and geopy; skipped otherwise, e.g. when testing an sdist.
 """

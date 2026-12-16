@@ -102,15 +102,6 @@ def test_defaults():
     assert (d.ucrit, d.min_length_km, d.min_zonal_extent_deg, d.inclusive_thresholds) == (8.0, 1661.0, 20.0, True)
 
 
-@pytest.mark.parametrize("name", ["length_method", "physical_metric"])
-def test_removed_options_raise_clearly(name):
-    lat, lon = make_grid(2.0)
-    with pytest.raises(TypeError, match="removed in edjo 3.0"):
-        edjo.find_edjos(jet(lat, lon), lat, lon, **{name: "geodesic"})
-    with pytest.raises(TypeError, match="removed in edjo 3.0"):
-        edjo.object_geometry(jet(lat, lon), lat, lon, **{name: True})
-
-
 @pytest.mark.parametrize("lat_c", [45, 65])
 def test_tilt_is_the_map_angle(lat_c):
     """A straight band tilted 20 degrees on the lat/lon map has tilt 20 at any latitude."""
@@ -125,9 +116,8 @@ def test_tilt_is_the_map_angle(lat_c):
 
 
 def test_broad_high_latitude_jet_stays_zonal():
-    """A zonal object 40 degrees long and 18 degrees deep at 62N is shorter east-west than north-south in km
-    (cos 62 = 0.47); with cos(lat)-scaled moments its axis turned meridional. On the map it stays zonal, and the
-    length is measured along that axis."""
+    """A zonal object 40 degrees long and 18 degrees deep at 62N has a zonal axis, and the length is measured along
+    it."""
     lat, lon = make_grid(1.0)
     LAT, LON = np.meshgrid(lat, lon, indexing="ij")
     f = 20 * np.exp(-(((LON + 30) / 20) ** 4) - ((LAT - 62) / 9) ** 4) - 1

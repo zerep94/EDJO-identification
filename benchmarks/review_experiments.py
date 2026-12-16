@@ -1,5 +1,4 @@
-# Requires edjo 2.x (pip install "edjo<3"): part of the 2.x methodology review, which compared the published code's
-# length measure and the cos(latitude) metric with the paper's method; both options were removed in 3.0.
+# Uses EDJOParams.published() and the length_method / physical_metric options of edjo 2.1 (commit e7d57c9).
 import sys, warnings, numpy as np
 warnings.filterwarnings('ignore'); sys.path.insert(0, str(__import__('pathlib').Path(__file__).resolve().parents[1] / 'src'))
 import edjo

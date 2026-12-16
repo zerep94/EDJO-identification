@@ -169,5 +169,3 @@ def test_cli_default_and_strict(tmp_path):
             np.testing.assert_array_equal(got.n_objects.values, want.n_objects)
             np.testing.assert_array_equal(got.largest_alpha.values, want.largest.alpha.values)
             assert got.attrs["param_inclusive_thresholds"] == str(params.inclusive_thresholds)
-    with pytest.raises(SystemExit):
-        main([str(tmp_path / "u.nc"), "-o", str(tmp_path / "x.nc"), "--published"])

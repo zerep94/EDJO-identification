@@ -86,10 +86,7 @@ Grid-cell areas are computed exactly from the latitude/longitude grid, so no are
 `--area`) accepts one, matched to the wind grid by coordinate, only to reproduce results made with e.g. `cdo gridarea`.
 Rotated-pole and projected grids are rejected: regrid to a regular latitude/longitude grid first.
 
-Why the tilt is measured on the latitude/longitude map: scaling east-west distances by cos φ makes broad or compact
-high-latitude objects shorter east-west than north-south, so their axis turns meridional although the flow is zonal.
-Version 2.x offered that, and the published code's separate pixel-based length axis, as options; 3.0 removed both
-(see `CHANGELOG.md` and `docs/METHODOLOGY_REVIEW.md`).
+`docs/METHODOLOGY_REVIEW.md` compares this with the published code.
 
 ## What changed from the original scripts
 
@@ -121,11 +118,9 @@ xarray objects with units and metadata; there is a command-line tool, a test sui
 
 The package measures the length as the paper describes it, along the moment major axis; the published code measured
 it along a separate, unweighted pixel-space axis and used `>` for both tests. To reproduce the published numbers
-exactly, run the scripts in `legacy/`, or edjo 2.1
-(`pip install "git+https://github.com/zerep94/EDJO-identification@e7d57c9"`, then `EDJOParams.published()`).
-The difference is small (ERA5, DJF 1979/80–2019/20, 3701 days):
+exactly, run the scripts in `legacy/`. The difference is small (ERA5, DJF 1979/80–2019/20, 3701 days):
 
-| | Published code | edjo 3 |
+| | Published code | Package |
 |---|---|---|
 | Days with no EDJO / one / two or more | 1.68% / 93.46% / 4.86% | 1.57% / 93.41% / 5.03% |
 | Days whose object count differs | — | 79 |
