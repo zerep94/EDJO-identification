@@ -56,7 +56,7 @@ def dense(la, lo, n=60):
 
 def draw_panel(ax, tr, u, geo, params, ucrit=8.0):
     """Wind, U* contour, object outlines (solid accepted, dashed rejected), centres of mass and moment axes.
-    Returns the filled contours and whether any rejected object was drawn."""
+    Returns the filled contours, whether any rejected object was drawn, and the accepted objects."""
     lat, lon = geo["lat"], geo["lon"]
     vmax = 2 * np.ceil(max(20.0, float(np.nanmax(np.abs(u)))) / 2)  # symmetric about zero: easterlies too
     cf = ax.contourf(lon, lat, u, levels=np.arange(-vmax, vmax + 2, 2), cmap="RdBu_r", extend="both", **tr)
@@ -74,7 +74,7 @@ def draw_panel(ax, tr, u, geo, params, ucrit=8.0):
         for x in range(int(np.ceil(w / 20) * 20), int(e) + 1, 20):
             if w + 5 < x < e - 5:
                 ax.text(x, s_ - 1, f"{abs(x)}°{'W' if x < 0 else 'E' if x > 0 else ''}", ha="center", va="top", **lab)
-    rejected = False
+    rejected, kept = False, []
     for o in geo["objects"]:
         acc = o["accepted"]
         rejected |= not acc
@@ -82,11 +82,12 @@ def draw_panel(ax, tr, u, geo, params, ucrit=8.0):
                    linestyles=["-" if acc else (0, (3, 2))], **tr)
         if not acc:
             continue
+        kept.append(o)
         for name, col in (("major", BLUE), ("minor", AQUA)):  # moment axes through the wind-weighted centre of mass
             la, lo = dense(*o["axes"][name])
             ax.plot(lo, la, color=col, lw=3.5, solid_capstyle="round", zorder=4, **tr)
         ax.plot(o["lambdabar"], o["phibar"], "o", ms=6, color=INK, mec=SURFACE, mew=1.2, zorder=6, **tr)
-    return cf, rejected
+    return cf, rejected, kept
 
 
 def plot_day(u, lat, lon, area, title, out, note="", coast=True, params=None):
@@ -98,7 +99,7 @@ def plot_day(u, lat, lon, area, title, out, note="", coast=True, params=None):
     fig = plt.figure(figsize=(9.5, 7.6))
     ax, tr = new_axes(fig, 111, coast)
     fig.subplots_adjust(left=0.04, right=0.68, top=0.9, bottom=0.04)
-    cf, rejected = draw_panel(ax, tr, u_can, dict(geo, lat=lat_c, lon=lon_c), params)
+    cf, rejected, kept = draw_panel(ax, tr, u_can, dict(geo, lat=lat_c, lon=lon_c), params)
     fig.colorbar(cf, ax=ax, orientation="horizontal", shrink=0.8, pad=0.05, aspect=40,
                  label="filtered U850 (m s$^{-1}$)")
     legend = [plt.Line2D([], [], color=INK, lw=1.8, label="EDJO")]
@@ -106,10 +107,20 @@ def plot_day(u, lat, lon, area, title, out, note="", coast=True, params=None):
         legend.append(plt.Line2D([], [], color=INK, lw=1, ls=(0, (3, 2)), label="rejected object"))
     legend += [plt.Line2D([], [], color=INK2, lw=0.8, label=f"U* = {params.ucrit:g} m/s"),
                plt.Line2D([], [], marker="o", color=INK, lw=0, label="centre of mass ($\\bar\\lambda, \\bar\\phi$)"),
-               plt.Line2D([], [], color=BLUE, lw=3.5, label="major axis length\n(its angle is the tilt α)"),
+               plt.Line2D([], [], color=BLUE, lw=3.5, label="major axis length"),
                plt.Line2D([], [], color=AQUA, lw=3.5, label="minor axis length")]
-    fig.legend(handles=legend, loc="center left", bbox_to_anchor=(0.69, 0.55), frameon=False, fontsize=9.5,
+    fig.legend(handles=legend, loc="upper left", bbox_to_anchor=(0.69, 0.78), frameon=False, fontsize=9.5,
                labelspacing=1.0)
+    res = []
+    for i, o in enumerate(sorted(kept, key=lambda o: -o["umass"])):
+        m, ex = f"{o['umass']:.2e}".split("e")
+        res.append((f"EDJO {i + 1}\n" if len(kept) > 1 else "")
+                   + f"$\\bar\\phi$ = {o['phibar']:.1f}°N\n"
+                   + f"$\\bar\\lambda$ = {abs(o['lambdabar']):.1f}°{'W' if o['lambdabar'] < 0 else 'E'}\n"
+                   + f"$\\alpha$ = {o['alpha']:.1f}°\n"
+                   + f"$U_{{mean}}$ = {o['umean']:.1f} m s$^{{-1}}$\n"
+                   + f"$U_{{mass}}$ = {m} × 10$^{{{int(ex)}}}$ m$^3$ s$^{{-1}}$")
+    fig.text(0.705, 0.5, "\n\n".join(res) or "no EDJO", va="top", fontsize=9.5, linespacing=1.6)
     fig.suptitle(title + (f"\n{note}" if note else ""), x=0.04, ha="left", fontsize=11, y=0.985)
     fig.savefig(out)
     plt.close(fig)
