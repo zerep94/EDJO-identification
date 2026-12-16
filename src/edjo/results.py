@@ -11,7 +11,7 @@ from .params import EDJOParams
 #: Diagnostics stored for every object, in output order.
 FIELDS = (
     "phibar", "lambdabar", "alpha", "umean", "umass", "area", "major_axis_length", "minor_axis_length",
-    "length_km", "zonal_extent_deg", "umax", "seed_lat", "seed_lon", "ucrit", "touches_boundary",
+    "length_km", "width_km", "zonal_extent_deg", "umax", "seed_lat", "seed_lon", "ucrit", "touches_boundary",
 )
 
 FIELD_ATTRS = {
@@ -24,6 +24,7 @@ FIELD_ATTRS = {
     "major_axis_length": ("km", "3 x RMS spread along the major axis"),
     "minor_axis_length": ("km", "3 x RMS spread along the minor axis"),
     "length_km": ("km", "Object length used in the length check"),
+    "width_km": ("km", "Object width: great-circle distance across the object along the minor axis"),
     "zonal_extent_deg": ("degrees", "Longitude span between outermost grid points"),
     "umax": ("m s-1", "Maximum wind in the object (seed point value)"),
     "seed_lat": ("degrees_north", "Latitude of the seed point"),

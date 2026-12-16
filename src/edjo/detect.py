@@ -87,16 +87,11 @@ def _moments(rows, cols, F, ctx: GridContext) -> dict:
 
 
 # --------------------------------------------------------------------------------------------------------------
-# length of an object (paper Sect. 2.2, step 3)
+# length (paper Sect. 2.2, step 3) and width of an object
 # --------------------------------------------------------------------------------------------------------------
-def _length(mask_crop, r0, c0, mom, ctx: GridContext, geom=None) -> float:
-    """Length along the moment-based major axis (the tilt) through the wind-weighted centre of mass, as described in
-    the paper, with the object outline at the cell edges and true grid coordinates. If ``geom`` is a dict it is
-    filled with the centroid, the outline polygons and the two end points (``ends``), all as (lat, lon)."""
-    if geom is not None:
-        geom["centroid"] = (mom["phibar"], mom["lambdabar"])
-    if np.isnan(mom["alpha"]):
-        return 0.0
+def _outline(mask_crop, r0, c0, ctx: GridContext):
+    """Footprint of an object (holes filled, outline at the cell edges) as a shapely geometry in true (lon, lat);
+    ``None`` if there is none."""
     polys = []
     for cnt in find_contours(ndimage.binary_fill_holes(np.pad(mask_crop, 1)), level=0.5):
         if len(cnt) < 4:
@@ -105,24 +100,54 @@ def _length(mask_crop, r0, c0, mom, ctx: GridContext, geom=None) -> float:
         lon = np.interp(cnt[:, 1] - 1 + c0, ctx._idx_lon, ctx._lon_ext)
         pg = Polygon(np.column_stack([lon, lat]))
         polys.append(pg if pg.is_valid else pg.buffer(0))
-    if not polys:
-        return 0.0
-    poly = unary_union(polys)
-    if geom is not None:
-        geom["outline"] = [(np.asarray(g.exterior.xy[1]), np.asarray(g.exterior.xy[0])) for g in getattr(poly, "geoms", [poly])]
+    return unary_union(polys) if polys else None
+
+
+def _axis_chord(poly, mom, ctx: GridContext, axis: str):
+    """Great-circle distance (km) between the two outermost points where the line through the wind-weighted centre
+    of mass, along the moment ``"major"`` or ``"minor"`` axis, leaves the footprint ``poly``. Returns ``(km, ends)``
+    with ``ends`` = (lats, lons) of the two points, or ``(0.0, None)`` if the tilt is undefined or the line misses."""
+    if poly is None or np.isnan(mom["alpha"]):
+        return 0.0, None
     alpha = np.radians(mom["alpha"])
-    d = np.array([np.cos(alpha), np.sin(alpha)])  # major-axis direction in (lon, lat) degree space
+    # axis direction in (lon, lat) degree space, where the moments are taken, so the two axes are perpendicular
+    d = np.array([np.cos(alpha), np.sin(alpha)] if axis == "major" else [-np.sin(alpha), np.cos(alpha)])
     c = np.array([mom["lambdabar"], mom["phibar"]])
     big = 4.0 * max(np.ptp(ctx.lon), np.ptp(ctx.lat), 1.0)
     inter = poly.intersection(LineString([c - big * d, c + big * d]))
     if inter.is_empty:
-        return 0.0
+        return 0.0, None
     pts = shapely.get_coordinates(inter)
     t = (pts - c) @ d
     p0, p1 = pts[np.argmin(t)], pts[np.argmax(t)]
+    return geodesic_km(p0[1], p0[0], p1[1], p1[0]), (np.array([p0[1], p1[1]]), np.array([p0[0], p1[0]]))
+
+
+def _length(poly, mom, ctx: GridContext, geom=None) -> float:
+    """Length along the moment-based major axis (the tilt) through the wind-weighted centre of mass, as described in
+    the paper, with the object outline (``poly``, see :func:`_outline`) at the cell edges and true grid coordinates.
+    If ``geom`` is a dict it is filled with the centroid, the outline polygons and the two end points (``ends``),
+    all as (lat, lon)."""
+    length, ends = _axis_chord(poly, mom, ctx, "major")
     if geom is not None:
-        geom["ends"] = (np.array([p0[1], p1[1]]), np.array([p0[0], p1[0]]))
-    return geodesic_km(p0[1], p0[0], p1[1], p1[0])
+        geom["centroid"] = (mom["phibar"], mom["lambdabar"])
+        if poly is not None:
+            geom["outline"] = [(np.asarray(g.exterior.xy[1]), np.asarray(g.exterior.xy[0]))
+                               for g in getattr(poly, "geoms", [poly])]
+        if ends is not None:
+            geom["ends"] = ends
+    return length
+
+
+def _width(poly, mom, ctx: GridContext, geom=None) -> float:
+    """Width: the same measurement as :func:`_length`, along the minor axis. NaN where it is undefined. If ``geom``
+    is a dict, ``geom["width_ends"]`` is set to the two end points (lat, lon)."""
+    width, ends = _axis_chord(poly, mom, ctx, "minor")
+    if ends is None:
+        return float("nan")
+    if geom is not None:
+        geom["width_ends"] = ends
+    return width
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -171,12 +196,14 @@ def detect_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
         rr, cc = np.nonzero(m)
         rows, cols = rr + r0, cc + c0
         mom = _moments(rows, cols, F, ctx)
-        length = _length(m, r0, c0, mom, ctx)
+        poly = _outline(m, r0, c0, ctx)
+        length = _length(poly, mom, ctx)
         if not _length_ok(length, ctx):
             continue
         k = int(np.argmax(F[rows, cols]))
         mom.update(
             length_km=float(length),
+            width_km=float(_width(poly, mom, ctx)),
             zonal_extent_deg=zonal,
             umax=float(F[rows[k], cols[k]]),
             seed_lat=float(ctx.lat[rows[k]]),
@@ -222,8 +249,9 @@ def describe_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
     with its geometry. For plotting; :func:`detect_day` is the algorithm itself.
 
     Each dict holds ``mask`` (full-grid bool), the moment diagnostics, ``zonal_extent_deg``, ``axes`` (major/minor
-    axis end points as (lat, lon) and lengths in km), ``length_km``, ``geometry`` (centroid, outline and length end
-    points, see :func:`_length`) and ``accepted`` under the parameters.
+    axis end points as (lat, lon) and lengths in km), ``length_km``, ``width_km``, ``geometry`` (centroid, outline,
+    length end points ``ends`` and width end points ``width_ends``, see :func:`_length`, :func:`_width`) and
+    ``accepted`` under the parameters.
     """
     p = ctx.params
     ucrit = float(np.mean(F[F > 0])) if p.ucrit == "daily_mean" else float(p.ucrit)
@@ -246,7 +274,9 @@ def describe_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
         obj = dict(mom, mask=full, vmax=vmax, ucrit=ucrit, zonal_extent_deg=zonal, zonal_ok=_zonal_ok(zonal, p),
                    axes=_axis_ends(mom))
         g = {}
-        length = _length(m, r0, c0, mom, ctx, geom=g)
+        poly = _outline(m, r0, c0, ctx)
+        length = _length(poly, mom, ctx, geom=g)
+        obj["width_km"] = float(_width(poly, mom, ctx, geom=g))  # also sets g["width_ends"]
         obj.update(length_km=float(length), geometry=g, accepted=bool(_zonal_ok(zonal, p) and _length_ok(length, ctx)))
         out.append(obj)
     out.sort(key=lambda o: -o["vmax"])

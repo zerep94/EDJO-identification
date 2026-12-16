@@ -65,6 +65,7 @@ edjo --help
 | `area` | m² | Object area |
 | `major_axis_length`, `minor_axis_length` | km | 3 × RMS spread along each principal axis |
 | `length_km`, `zonal_extent_deg` | km, degrees | The quantities used in the two length checks |
+| `width_km` | km | Great-circle distance across the object along the minor axis, through the centre of mass; measured like `length_km` |
 | `umax`, `seed_lat`, `seed_lon` | m s⁻¹, degrees | Seed point (wind maximum) of the object |
 | `touches_boundary` | 0/1 | Object reaches the domain edge, so its diagnostics may be truncated |
 

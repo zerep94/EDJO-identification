@@ -145,6 +145,9 @@ def test_object_geometry_consistent_with_find_edjos():
         assert len(acc) == res.n_objects[t]
         for o, r in zip(acc, res.objects[t], strict=True):
             assert o["phibar"] == r["phibar"] and o["length_km"] == r["length_km"]
+            assert o["width_km"] == r["width_km"]
+            (la0, la1), (lo0, lo1) = o["geometry"]["width_ends"]
+            assert edjo.grid.geodesic_km(la0, lo0, la1, lo1) == pytest.approx(r["width_km"], rel=1e-12)
             ends = o["geometry"].get("ends")
             if ends is not None:
                 (la0, la1), (lo0, lo1) = ends
