@@ -1,6 +1,6 @@
 # Contributing
 
-Bug reports, questions and pull requests are welcome; please open an issue or email scjp@leeds.ac.uk.
+Bug reports, questions and pull requests are welcome; please open an issue or email jacobperez544@gmail.com.
 
 ```bash
 pip install -e ".[dev]"

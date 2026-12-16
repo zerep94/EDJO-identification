@@ -1,6 +1,6 @@
 """Maps of individual EDJOs.
 
-For each day: filtered U850 on the paper's conic projection, the U* contour, each EDJO's outline, its wind-weighted
+For each day: filtered U850 on the paper's conic projection, each EDJO's outline, its wind-weighted
 centre of mass and its major and minor axes from the moments (the angle of the major axis is the tilt). Rejected
 candidate objects, if any, are drawn dashed.
 
@@ -55,12 +55,11 @@ def dense(la, lo, n=60):
 
 
 def draw_panel(ax, tr, u, geo, params, ucrit=8.0):
-    """Wind, U* contour, object outlines (solid accepted, dashed rejected), centres of mass and moment axes.
+    """Wind, object outlines (solid accepted, dashed rejected), centres of mass and moment axes.
     Returns the filled contours, whether any rejected object was drawn, and the accepted objects."""
     lat, lon = geo["lat"], geo["lon"]
     vmax = 2 * np.ceil(max(20.0, float(np.nanmax(np.abs(u)))) / 2)  # symmetric about zero: easterlies too
     cf = ax.contourf(lon, lat, u, levels=np.arange(-vmax, vmax + 2, 2), cmap="RdBu_r", extend="both", **tr)
-    ax.contour(lon, lat, u, levels=[ucrit], colors=INK2, linewidths=0.8, **tr)
     if ccrs:  # the map is exactly the data domain, so its edges follow meridians and parallels
         w, e, s_, n = lon.min(), lon.max(), lat.min(), lat.max()
         xs, ys = np.linspace(w, e, 100), np.linspace(s_, n, 100)
@@ -105,8 +104,7 @@ def plot_day(u, lat, lon, area, title, out, note="", coast=True, params=None):
     legend = [plt.Line2D([], [], color=INK, lw=1.8, label="EDJO")]
     if rejected:
         legend.append(plt.Line2D([], [], color=INK, lw=1, ls=(0, (3, 2)), label="rejected object"))
-    legend += [plt.Line2D([], [], color=INK2, lw=0.8, label=f"U* = {params.ucrit:g} m/s"),
-               plt.Line2D([], [], marker="o", color=INK, lw=0, label="centre of mass ($\\bar\\lambda, \\bar\\phi$)"),
+    legend += [plt.Line2D([], [], marker="o", color=INK, lw=0, label="centre of mass ($\\bar\\lambda, \\bar\\phi$)"),
                plt.Line2D([], [], color=BLUE, lw=3.5, label="major axis length"),
                plt.Line2D([], [], color=AQUA, lw=3.5, label="minor axis length")]
     fig.legend(handles=legend, loc="upper left", bbox_to_anchor=(0.69, 0.78), frameon=False, fontsize=9.5,
