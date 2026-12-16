@@ -117,7 +117,9 @@ def plot_day(u, lat, lon, area, title, out, note="", coast=True, params=None):
                    + f"$\\bar\\lambda$ = {abs(o['lambdabar']):.1f}°{'W' if o['lambdabar'] < 0 else 'E'}\n"
                    + f"$\\alpha$ = {o['alpha']:.1f}°\n"
                    + f"$U_{{mean}}$ = {o['umean']:.1f} m s$^{{-1}}$\n"
-                   + f"$U_{{mass}}$ = {m} × 10$^{{{int(ex)}}}$ m$^3$ s$^{{-1}}$")
+                   + f"$U_{{mass}}$ = {m} × 10$^{{{int(ex)}}}$ m$^3$ s$^{{-1}}$\n"
+                   + f"$L$ = {o['length_km']:,.0f} km\n"
+                   + f"$W$ = {o['width_km']:,.0f} km")
     fig.text(0.705, 0.5, "\n\n".join(res) or "no EDJO", va="top", fontsize=9.5, linespacing=1.6)
     fig.suptitle(title + (f"\n{note}" if note else ""), x=0.04, ha="left", fontsize=11, y=0.985)
     fig.savefig(out)
