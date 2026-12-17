@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0 (2026-12-16)
+## 3.0.0 (2026-12-17)
 
 ### Changed
 - Length and width are measured to the U* isoline: the contour of the wind field at U*, interpolated between grid
