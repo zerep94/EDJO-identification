@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (3.0.0)
+## 3.0.0 (2026-12-16)
 
 ### Changed
 - Length and width are measured to the U* isoline: the contour of the wind field at U*, interpolated between grid
@@ -11,13 +11,6 @@
   (r = 0.997), almost all from jets cut by the domain edge (-112 km; -16 km for jets inside the domain); widths
   -7 km (r = 0.985); 3,816 instead of 3,830 objects accepted. Latitude, longitude, tilt, strength and size do not
   depend on the outline.
-
-### Added
-- `width_km`: great-circle distance between the points where the minor axis through the wind-weighted centre of mass
-  leaves the object, i.e. the `length_km` measurement along the minor axis. A diagnostic only: it does not affect
-  which objects are kept. `object_geometry` also returns it, with its end points (`geometry["width_ends"]`).
-
-### Changed
 - One way of measuring an object: tilt and axes from the wind- and area-weighted moments on the latitude/longitude
   map, and the length along that same axis through the wind-weighted centre of mass. `length_method`,
   `physical_metric` and `EDJOParams.published()` (CLI `--published`, `--length-method`, `--physical-metric`) are
@@ -26,6 +19,9 @@
   `accepted` directly.
 
 ### Added
+- `width_km`: great-circle distance between the points where the minor axis through the wind-weighted centre of mass
+  leaves the object, i.e. the `length_km` measurement along the minor axis. A diagnostic only: it does not affect
+  which objects are kept. `object_geometry` also returns it, with its end points (`geometry["width_ends"]`).
 - `EDJOResults.primary(jump_penalty=0.05)` / `primary_index()`: one object per day chosen for continuity, so the
   selection does not flip between the branches of a split jet. For each run of consecutive days, the sequence that
   maximises the sum of log(Umass / largest Umass of the day) minus `jump_penalty` x the latitude changes is found
