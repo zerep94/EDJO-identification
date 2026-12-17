@@ -16,13 +16,14 @@ This is the method of
 
 ## Installation
 
-The package is not yet on PyPI or conda-forge. Install it from GitHub:
+Install it from PyPI:
 
 ```bash
-pip install "git+https://github.com/zerep94/EDJO-identification.git"
+pip install edjo
 ```
 
-or from a local copy: `pip install -e ".[test]"`, or `conda env create -f environment.yml` for a full environment.
+or the development version from GitHub: `pip install "git+https://github.com/zerep94/EDJO-identification.git"`, or from a
+local copy: `pip install -e ".[test]"`, or `conda env create -f environment.yml` for a full environment.
 **[docs/GUIDE.md](docs/GUIDE.md)** walks through installation, preparing the data, running it from Python and the
 command line, the settings, the outputs and common errors.
 
