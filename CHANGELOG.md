@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.0.1 (2026-12-17)
+
+Results for complete fields (no missing or masked values) on a regional domain with a standard calendar are unchanged.
+
+### Fixed
+- Masked NumPy arrays: the mask was dropped and the fill values were read as wind. Masked points are now missing
+  values, as they already were for xarray and Iris input.
+- Missing values (NaN) next to an object broke its isoline outline (3.0.0 only), giving a wrong length or width, or
+  length 0 and a rejected object. The outline now closes at the last grid point with data, as at the domain edge.
+- `tracks()`, `primary()` and `track_primary()` ignored gaps between seasons for dates in a 360-day calendar and for
+  numeric times, so different winters were joined, and saw a gap at 28 February-1 March in `noleap` leap years. Steps
+  are now counted in the dates' own calendar; numeric times are taken as days.
+
+### Added
+- A warning when the low-pass filter is applied to a time axis with gaps or that is not daily.
+- A warning when the grid covers the whole latitude circle: jets that cross 180 degrees are cut in two there.
+
+### Documentation
+- `outline="cell"` is no longer described as the paper's outline: the paper says only "a contour enveloping these
+  points", and the published code drew it about one cell outside the object.
+- Corrected the coverage of the comparison with the published code (1,000 synthetic days, tolerance 1e-9, length
+  check off), the number of ERA5 days that differ from it (89 of 3701 with the default outline) and the value of
+  `min_length_km="auto"` (1769 km, not 1661 km, when the northernmost grid points are at 74N).
+
 ## 3.0.0 (2026-12-17)
 
 ### Changed

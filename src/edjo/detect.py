@@ -95,7 +95,8 @@ def _outline(mask_crop, r0, c0, ctx: GridContext, F=None, ucrit=None):
     ``params.outline == "cell"``: outline at the cell edges. ``"isoline"``: the ``ucrit`` contour of ``F``, with the
     object's cells (holes filled) held at or above ``ucrit`` and every other cell below it, so the contour bounds
     this object only and lies where the wind crosses ``ucrit`` between an inside and an outside grid point. Beyond
-    the domain the field is set far below ``ucrit``, so at the domain edge the contour closes at the last point."""
+    the domain, and where data are missing (NaN), the field is set far below ``ucrit``, so there the contour closes at
+    the last grid point with data."""
     filled = ndimage.binary_fill_holes(np.pad(mask_crop, 1))
     if ctx.params.outline == "cell" or F is None:
         field, level, fc = filled, 0.5, "low"
@@ -106,6 +107,7 @@ def _outline(mask_crop, r0, c0, ctx: GridContext, F=None, ucrit=None):
         ra, rb = max(r0 - 1, 0), min(r0 + h + 1, nlat)
         ca, cb = max(c0 - 1, 0), min(c0 + w + 1, nlon)
         G[ra - r0 + 1:rb - r0 + 1, ca - c0 + 1:cb - c0 + 1] = F[ra:rb, ca:cb]
+        G[np.isnan(G)] = ucrit - 1e3  # missing data, like the outside of the domain; NaN would break the contour
         eps = 1e-6 * max(1.0, abs(ucrit))
         field = np.where(filled, np.maximum(G, ucrit + eps), np.minimum(G, ucrit - eps))
         level, fc = ucrit, "high"  # 'high': diagonal neighbours of the object stay joined, as in the 8-connected fill

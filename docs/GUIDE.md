@@ -51,7 +51,7 @@ Plotting scripts in `examples/` also use `matplotlib`, and the maps use `cartopy
 ### Check the installation
 
 ```bash
-edjo --version              # prints e.g. 3.0.0
+edjo --version              # prints e.g. 3.0.1
 python -c "import edjo; print(edjo.__version__)"
 pytest                      # from a local copy: runs the test suite (about 30 s)
 ```
@@ -66,6 +66,10 @@ pytest                      # from a local copy: runs the test suite (about 30 s
 * **Grid spacing**: the paper used 2° × 2°. Finer grids work (and are slower); the length threshold and the 20°
   zonal-extent test then apply to the finer outline, so results can differ slightly. To match the paper, regrid
   first, e.g. `cdo remapbil,r180x91 in.nc out_2deg.nc`.
+* **Missing values** (NaN, or masked points) count as no wind: they are never part of an object, and an object's
+  outline closes at the last grid point with data. A jet cut by missing data is measured as cut.
+* **Domains across 180°** are not supported. A grid covering the whole latitude circle runs with a warning: a jet
+  crossing 180° is cut in two there.
 * **Rotated-pole and projected grids** (`rlat`/`rlon`, `x`/`y`) are rejected: regrid them to latitude/longitude.
 * **Cell areas** are computed from the grid; no area file is needed. If you want to reproduce results made with
   `cdo gridarea`, pass that file with `area=` / `--area`.
@@ -138,26 +142,27 @@ edjo --help                       # every option
 
 ## 5. Settings
 
-There is one way of measuring an object, the method described in the paper:
+There is one way of measuring an object. It follows the paper; only the outline is a choice of this package:
 
 * **tilt** (α) and the axes come from the wind- and area-weighted moments on the latitude/longitude map, so α is the
   angle of the jet as drawn on a lat/lon map;
 * **L** is the great-circle distance along that same major axis, through the wind-weighted centre of mass, between
   the points where it leaves the object's outline, so the tilt and the length are measured on the same axis. The
   outline is the U* isoline of the wind, interpolated between grid points and closed at the last grid point at the
-  domain edge; `outline="cell"` uses the cell edges, as in the paper;
+  domain edge; `outline="cell"` uses the cell edges instead. The paper describes it only as a contour enveloping
+  the object's grid points;
 * an object is kept if **L ≥ L*** (1661 km) and its **zonal extent ≥ L*λ** (20°).
 
-Only the thresholds can be changed. To reproduce the **published numbers exactly**, run the scripts in `legacy/`; on
-ERA5 DJF 1979/80–2019/20 the two differ on 79 of 3701 days in the number of
-objects, and mean latitude, tilt and strength change by less than 0.2°, 0.1° and 0.1 m/s.
+Only the thresholds and the outline can be changed. To reproduce the **published numbers exactly**, run the scripts in `legacy/`; on
+ERA5 DJF 1979/80–2019/20 the two differ on 89 of 3701 days in the number of
+objects (79 with `outline="cell"`), and mean latitude, tilt and strength change by less than 0.2°, 0.1° and 0.1 m/s.
 
 Individual settings can be passed as keywords, e.g. `find_edjos(u, ucrit=10, min_length_km="auto")`:
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `ucrit` | `8.0` | Wind threshold U* (m/s), or `"daily_mean"` |
-| `min_length_km` | `1661` | Minimum length L*; `"auto"` derives it from the domain as the paper does |
+| `min_length_km` | `1661` | Minimum length L*; `"auto"` computes it from the most poleward row of grid points (1769 km if that is 74°N, 1661 km at 75°N) |
 | `min_zonal_extent_deg` | `20` | Minimum zonal extent L*λ (degrees) |
 | `inclusive_thresholds` | `True` | `≥` for both tests (paper); `False` uses `>` (published code) |
 | `lowpass_filter` | `False` | Apply the 61-day Lanczos filter with a 10-day cut-off |
@@ -229,6 +234,8 @@ Ready-made scripts in `examples/`:
 | `... has N levels ...; pass level=850` | The file has several pressure levels: pass `level=850` / `--level 850` (or 85000 for Pa). |
 | `rotated-pole` error | The grid is rotated or projected: regrid to latitude/longitude. |
 | `west must be less than east` | `lon_bounds` are `(west, east)` in -180..180, e.g. `(-60, 0)`; domains crossing 180° are not supported. |
+| `The grid covers the whole latitude circle` warning | Objects are not joined across 180°. Harmless if your jets do not reach it; otherwise select a domain. |
+| `The low-pass filter assumes a continuous daily series` warning | The time axis has gaps (e.g. only DJF) or is not daily: filter the whole daily record and select seasons afterwards. |
 | Scripts restart or hang with `n_jobs` on macOS/Windows | Put the code under `if __name__ == "__main__":`. |
 | Fewer days than in the input | The low-pass filter drops 30 days at each end. |
 | Results differ slightly from the paper | The paper's code measured length along a different axis (see §5): use `legacy/`, a 2° grid and, to match to the last digit, the original `cdo gridarea` file (`area=`). |

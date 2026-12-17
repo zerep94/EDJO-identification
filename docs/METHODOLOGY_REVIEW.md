@@ -94,7 +94,9 @@ outline on cell edges, true coordinates), on 450 realistic objects:
 | 0.25°| 1.002 | 0.99–1.02 | 0% |
 
 So the published statistics are barely affected, but the code's L is a slightly inflated, grid-dependent length.
-The package implements the paper's description.
+The package implements the paper's description of the line. The outline it is measured to is this package's choice: the
+paper says only "a contour enveloping these points". The table above uses the cell edges; since 3.0.0 the default is
+the interpolated U* isoline.
 
 **C4 — dependence on latitude ordering.** Because of point 3 above, the legacy length assumes ERA5's layout (latitude
 descending from the pole-most row). Feeding the same data with ascending latitude, which is common in CMIP model

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "edjo"
-version = "3.0.0"
+version = "3.0.1"
 description = "Eddy-Driven Jet Object (EDJO) identification and 2-D moment diagnostics of the eddy-driven jet"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -33,8 +33,8 @@ dependencies = [
 
 [project.optional-dependencies]
 iris = ["scitools-iris>=3.4"]
-test = ["pytest>=7", "geopy>=2.3"]
-dev = ["pytest>=7", "geopy>=2.3", "build", "twine", "ruff"]
+test = ["pytest>=7", "geopy>=2.3", "cftime"]
+dev = ["pytest>=7", "geopy>=2.3", "cftime", "build", "twine", "ruff"]
 
 [project.scripts]
 edjo = "edjo.cli:main"

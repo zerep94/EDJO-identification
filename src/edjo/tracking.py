@@ -67,7 +67,7 @@ def track_objects(objects: Sequence[list], time=None, min_overlap: float = 0.3, 
     which :func:`edjo.find_edjos` stores). See the module docstring."""
     from scipy.optimize import linear_sum_assignment
 
-    from .selection import _steps
+    from .selection import time_steps_days
 
     if not 0 < min_overlap <= 1:
         raise ValueError("min_overlap must be in (0, 1]")
@@ -75,7 +75,7 @@ def track_objects(objects: Sequence[list], time=None, min_overlap: float = 0.3, 
         for o in objs:
             if "footprint" not in o:
                 raise ValueError("objects have no footprints: tracking needs results from edjo.find_edjos")
-    step = _steps(time, len(objects))
+    step = time_steps_days(time, len(objects))
     tr = Tracks(ids=[np.full(len(o), -1, dtype=int) for o in objects])
 
     def new_track(split=-1):

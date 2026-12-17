@@ -11,7 +11,7 @@ class EDJOParams:
     """Parameters of the algorithm of Perez et al. (2024), Weather Clim. Dyn., 5, 1061-1078.
 
     An object is kept if its length is at least L* *and* its zonal extent is at least L*_lambda. There is one
-    way of measuring an object, as described in the paper: tilt and axes come from the wind- and area-weighted
+    way of measuring an object, which follows the paper except for the choice of outline: tilt and axes come from the wind- and area-weighted
     second moments in (lon, lat) degrees, i.e. as seen on a latitude/longitude map, and the length is the
     great-circle distance (km) along that same major axis, through the wind-weighted centre of mass, between the two
     points where it leaves the object's outline. The tilt and the line the length is measured along are therefore
@@ -23,8 +23,9 @@ class EDJOParams:
         Wind speed threshold U*_850 (m/s), used for the seed points (strict ``>``) and for the flooding (``>=``).
         ``"daily_mean"`` uses the mean of the positive wind values of *each* day.
     min_length_km : float or ``"auto"``
-        Minimum length L* (km). ``"auto"``: geodesic length of a zonal jet spanning the whole domain at its most
-        poleward latitude (about 1661 km for the paper's domain), which is how the paper motivates its value.
+        Minimum length L* (km). ``"auto"``: geodesic length of a zonal jet spanning the whole domain along its
+        most poleward row of grid points, which is how the paper motivates its value (1661 km if that row is at 75N;
+        1769 km if it is at 74N).
     min_zonal_extent_deg : float
         Minimum longitudinal extent L*_lambda (degrees between the outermost grid-point centres).
     inclusive_thresholds : bool
@@ -35,8 +36,9 @@ class EDJOParams:
     outline : ``"isoline"`` or ``"cell"``
         Outline that length, width (and so the L* test) are measured to, and that is drawn. ``"isoline"`` (default):
         the U* contour of the wind field, interpolated between grid points, restricted to the object's own cells
-        (holes filled); where the object reaches the domain edge it closes at the last grid point. ``"cell"`` (paper):
-        the outline at the cell edges, halfway between grid points inside and outside the object. The moment
+        (holes filled); where the object reaches the domain edge or missing data it closes at the last grid point. ``"cell"``:
+        the outline at the cell edges, halfway between grid points inside and outside the object. The paper only says
+        "a contour enveloping these points"; the published code drew it about one cell outside the object. The moment
         diagnostics (centre, tilt, strength, size) come from the grid points and do not depend on it.
     zonal_inclusive : bool, optional
         Deprecated alias of ``inclusive_thresholds``.
