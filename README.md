@@ -16,10 +16,12 @@ This is the method of
 
 ## Installation
 
-Install it from PyPI:
+Install it from PyPI or conda-forge:
 
 ```bash
 pip install edjo
+# or
+conda install -c conda-forge edjo
 ```
 
 or the development version from GitHub: `pip install "git+https://github.com/zerep94/EDJO-identification.git"`, or from a

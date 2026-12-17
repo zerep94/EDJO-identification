@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Installation from conda-forge (`conda install -c conda-forge edjo`) in the README and the guide. The conda recipe
+  (`recipe/`) is removed: the package is built from the conda-forge `edjo-feedstock`.
+
 ## 3.0.0 (2026-12-17)
 
 ### Changed

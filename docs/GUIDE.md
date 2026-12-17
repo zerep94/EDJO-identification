@@ -7,8 +7,8 @@ https://doi.org/10.5194/wcd-5-1061-2024, and for the differences from the publis
 
 ## 1. Install
 
-You need Python 3.10 or newer. Install the released version from PyPI, the development version from GitHub, or a
-local copy.
+You need Python 3.10 or newer. Install the released version from PyPI or conda-forge, the development version from
+GitHub, or a local copy.
 
 ### Option A: pip, from PyPI
 
@@ -19,6 +19,13 @@ pip install edjo
 ```
 
 For the latest development version instead: `pip install "git+https://github.com/zerep94/EDJO-identification.git"`.
+
+### Option A2: conda, from conda-forge
+
+```bash
+conda create -n edjo-env -c conda-forge edjo   # or into an existing environment: conda install -c conda-forge edjo
+conda activate edjo-env
+```
 
 ### Option B: a local copy (to read or change the code)
 
