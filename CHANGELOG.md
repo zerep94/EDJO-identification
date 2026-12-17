@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.1 (unreleased)
+## 3.0.1 (2026-12-17)
 
 Results for complete fields (no missing or masked values) on a regional domain with a standard calendar are unchanged.
 
