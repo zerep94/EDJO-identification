@@ -17,14 +17,21 @@ from typing import List, Sequence
 import numpy as np
 
 
-def _steps(time, n: int) -> np.ndarray:
-    """Time steps in days between consecutive entries; all 1 when there is no usable time axis."""
+def time_steps_days(time, n: int) -> np.ndarray:
+    """Time steps in days between consecutive entries; all 1 when there is no usable time axis.
+
+    Date objects (datetime, cftime) are subtracted from each other, so steps are counted in their own calendar.
+    Numbers are taken as days."""
     if time is None:
         return np.ones(max(n - 1, 0))
+    t = np.asarray(time)
     try:
-        t = np.asarray(time, dtype="datetime64[ns]")
-        return np.diff(t) / np.timedelta64(1, "D")
-    except (TypeError, ValueError):
+        if t.dtype.kind in "iuf":
+            return np.diff(t.astype(float))
+        if t.dtype == object:
+            return np.array([(b - a).total_seconds() / 86400.0 for a, b in zip(t[:-1], t[1:], strict=True)], dtype=float)
+        return np.diff(t.astype("datetime64[ns]")) / np.timedelta64(1, "D")
+    except (AttributeError, TypeError, ValueError):
         return np.ones(max(n - 1, 0))
 
 
@@ -32,7 +39,7 @@ def _runs(objects: Sequence[list], time, max_gap_days: float) -> List[range]:
     """Runs of consecutive days that have objects; a day without objects or a time step longer than
     ``max_gap_days`` ends a run."""
     n = len(objects)
-    step = _steps(time, n)
+    step = time_steps_days(time, n)
     runs, start = [], None
     for i in range(n):
         if not objects[i]:

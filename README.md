@@ -73,16 +73,17 @@ edjo --help
 
 ## Parameters
 
-There is one way of measuring an object, the method as the paper describes it. The tilt and axes come from the
+There is one way of measuring an object. It follows the paper; only the outline is a choice of this package. The tilt and axes come from the
 wind- and area-weighted moments on the latitude/longitude map, and the length L is the great-circle distance (km)
 along that same major axis, through the wind-weighted centre of mass, to where it leaves the object's outline. The
-outline is the U* isoline of the wind, interpolated between grid points (`outline="cell"` uses the cell edges, as in
-the paper). An object is kept if L ≥ L* **and** Lλ ≥ L*λ. Only the thresholds and the outline can be changed:
+outline is the U* isoline of the wind, interpolated between grid points (`outline="cell"` uses the cell edges
+instead). The paper describes the outline only as a contour enveloping the object's grid points, and the published
+code drew it about one grid cell further out, so neither option reproduces it exactly. An object is kept if L ≥ L* **and** Lλ ≥ L*λ. Only the thresholds and the outline can be changed:
 
 | Argument | Default | Meaning |
 |---|---|---|
 | `ucrit` | `8.0` | Wind threshold U* (m/s), or `"daily_mean"` |
-| `min_length_km` | `1661` | Minimum length L*; `"auto"` derives it from the domain as the paper does |
+| `min_length_km` | `1661` | Minimum length L*; `"auto"` computes it from the domain, as the paper motivates it: the length of a zonal jet along the most poleward row of grid points (1769 km if that is 74°N, 1661 km at 75°N) |
 | `min_zonal_extent_deg` | `20` | Minimum longitudinal extent L*λ |
 | `inclusive_thresholds` | `True` | L ≥ L* and Lλ ≥ L*λ (paper). `False`: `>` for both, as the published code |
 | `lowpass_filter` | `False` | 61-day Lanczos filter with a 10-day cut-off |
@@ -100,8 +101,9 @@ Rotated-pole and projected grids are rejected: regrid to a regular latitude/long
 ## What changed from the original scripts
 
 The published scripts are kept unchanged in `legacy/`, and the test suite checks that the package reproduces their
-object diagnostics (latitude, longitude, tilt, strength, mass, area, axes) to round-off (relative differences below
-1e-12) on thousands of synthetic days.
+object diagnostics (latitude, longitude, tilt, strength, mass, area, axes) to a relative difference of 1e-9 on 1,000
+synthetic days. That test switches the length check off: the length is measured differently from the published code
+(see `docs/METHODOLOGY_REVIEW.md`).
 
 **Speed.** The detection runs one connected-component pass per day instead of flooding from every maximum, the
 moments are vectorised instead of looping over grid points in Python, and the length check intersects the axis line

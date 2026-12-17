@@ -36,11 +36,20 @@ def grid_cell_area(lat, lon) -> np.ndarray:
 
 def default_min_length_km(lat, lon) -> float:
     """Length threshold motivated in the paper: geodesic length of a zonal jet spanning the whole domain at its
-    most poleward latitude (about 1661 km for 15-75N, 60W-0)."""
+    most poleward latitude. Computed between grid points, so it depends on the grid: 1661 km if the domain has points
+    at 75N, 60W and 0, 1769 km if its northernmost points are at 74N."""
     lat = np.asarray(lat, dtype=float)
     lon = np.asarray(lon, dtype=float)
     phi = float(lat[np.argmax(np.abs(lat))])
     return geodesic_km(phi, lon.min(), phi, lon.max())
+
+
+def is_full_circle(lon) -> bool:
+    """Whether ascending longitudes (degrees) go all the way round, so that the first and last are neighbours."""
+    lon = np.asarray(lon, dtype=float)
+    if len(lon) < 3:
+        return False
+    return bool(lon[-1] - lon[0] + 1.5 * np.median(np.diff(lon)) >= 360.0)
 
 
 def canonicalise(lat, lon, *arrays_with_latlon_last_two_axes):

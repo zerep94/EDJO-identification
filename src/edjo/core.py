@@ -1,6 +1,7 @@
 """Public entry point: run EDJO identification over a time series of 850 hPa zonal wind."""
 from __future__ import annotations
 
+import warnings
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from typing import Optional, Sequence
@@ -9,9 +10,10 @@ import numpy as np
 
 from .detect import GridContext, describe_day, detect_day
 from .filtering import filter_margin, lowpass
-from .grid import canonicalise, grid_cell_area
+from .grid import canonicalise, grid_cell_area, is_full_circle
 from .params import EDJOParams
 from .results import EDJOResults
+from .selection import time_steps_days
 
 
 def _run_chunk(args):
@@ -44,9 +46,11 @@ def find_edjos(
         pressure dimension is squeezed out.
     lat, lon : 1-D arrays
         Grid coordinates (degrees). Any ordering and either longitude convention (-180..180 or 0..360) is
-        accepted; domains that cross the dateline are not.
+        accepted; domains that cross the dateline are not. A grid covering the whole latitude circle is accepted
+        with a warning, because objects that cross 180 degrees are cut in two there.
     time : 1-D array, optional
-        Time stamps attached to the output.
+        Time stamps attached to the output: dates (numpy, datetime or cftime, in any calendar) or numbers, which are
+        taken as days.
     area : 2-D array ``(lat, lon)``, optional
         Grid-cell area (m^2) in the same ordering as ``u``. Normally leave this out: it is then computed exactly
         for a regular lat/lon grid (:func:`edjo.grid.grid_cell_area`) after the grid has been sorted, so no area
@@ -57,7 +61,7 @@ def find_edjos(
     lowpass_filter : bool
         Apply the Lanczos low-pass filter (``filter_window`` days, ``filter_cutoff_days`` cut-off) before
         identification. Apply it to a *continuous* daily series and subset seasons afterwards; the first and
-        last ``(filter_window - 1) / 2`` days are dropped.
+        last ``(filter_window - 1) / 2`` days are dropped. Warns if ``time`` is not in steps of one day.
     n_jobs : int
         Number of worker processes. Negative values count back from the number of cores, as in joblib:
         ``-1`` = all cores, ``-2`` = all but one. Days are independent so this scales linearly. On macOS and
@@ -101,7 +105,9 @@ def find_edjos(
     if len(time) != u.shape[0]:
         raise ValueError("time must have the same length as the first dimension of u.")
 
+    _warn_full_circle(lon)
     if lowpass_filter:
+        _warn_not_daily(time)
         m = filter_margin(filter_window, filter_cutoff_days)
         u = lowpass(u, filter_window, filter_cutoff_days, axis=0, normalise=normalise_filter)
         time = time[m : len(time) - m]
@@ -136,8 +142,28 @@ def object_geometry(u, lat=None, lon=None, area=None, params: Optional[EDJOParam
         area = grid_cell_area(lat, lon)
     else:
         lat, lon, u, area = canonicalise(lat, lon, u, np.asarray(area, dtype=np.float64))
+    _warn_full_circle(lon)
     ctx = GridContext(lat, lon, area, params)
     return dict(lat=lat, lon=lon, min_length_km=ctx.min_length, objects=describe_day(np.asarray(u, dtype=np.float64), ctx))
+
+
+def _warn_full_circle(lon) -> None:
+    if is_full_circle(lon):
+        warnings.warn("The grid covers the whole latitude circle, but objects are not joined across 180 degrees: a jet "
+                      "that crosses it is cut in two and may be rejected. Select a domain that does not cross it.",
+                      UserWarning, stacklevel=3)
+
+
+def _warn_not_daily(time) -> None:
+    """Warn if the time filter is about to run over gaps or over data that are not daily."""
+    step = time_steps_days(time, len(time))
+    bad = np.flatnonzero(~(np.abs(step - 1.0) < 1e-3))
+    if len(bad):
+        i = int(bad[0])
+        warnings.warn(f"The low-pass filter assumes a continuous daily series, but {len(bad)} of {len(step)} time steps "
+                      f"are not one day (the first: {step[i]:g} days, from {time[i]} to {time[i + 1]}; numeric times are "
+                      "taken as days). Filter the whole daily record and select seasons afterwards.",
+                      UserWarning, stacklevel=3)
 
 
 def _resolve_n_jobs(n_jobs) -> int:
@@ -165,7 +191,7 @@ def _unpack(u, lat, lon, time, area):
         return _from_iris(u, lat, lon, time, area)
     if lat is None or lon is None:
         raise ValueError("lat and lon must be given when u is a plain array.")
+    if np.ma.isMaskedArray(u):  # before np.asarray, which drops the mask and keeps the fill values as wind
+        u = np.ma.filled(u.astype(np.float32 if u.dtype == np.float32 else np.float64), np.nan)
     u = np.asarray(u)
-    if np.ma.isMaskedArray(u):
-        u = np.ma.filled(u.astype(float), np.nan)
     return u, np.asarray(lat, float), np.asarray(lon, float), time, area
