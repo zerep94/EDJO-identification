@@ -73,8 +73,9 @@ edjo --help
 
 There is one way of measuring an object, the method as the paper describes it. The tilt and axes come from the
 wind- and area-weighted moments on the latitude/longitude map, and the length L is the great-circle distance (km)
-along that same major axis, through the wind-weighted centre of mass, to where it leaves the object. An object is
-kept if L ≥ L* **and** Lλ ≥ L*λ. Only the thresholds can be changed:
+along that same major axis, through the wind-weighted centre of mass, to where it leaves the object's outline. The
+outline is the U* isoline of the wind, interpolated between grid points (`outline="cell"` uses the cell edges, as in
+the paper). An object is kept if L ≥ L* **and** Lλ ≥ L*λ. Only the thresholds and the outline can be changed:
 
 | Argument | Default | Meaning |
 |---|---|---|

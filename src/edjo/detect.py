@@ -89,17 +89,36 @@ def _moments(rows, cols, F, ctx: GridContext) -> dict:
 # --------------------------------------------------------------------------------------------------------------
 # length (paper Sect. 2.2, step 3) and width of an object
 # --------------------------------------------------------------------------------------------------------------
-def _outline(mask_crop, r0, c0, ctx: GridContext):
-    """Footprint of an object (holes filled, outline at the cell edges) as a shapely geometry in true (lon, lat);
-    ``None`` if there is none."""
+def _outline(mask_crop, r0, c0, ctx: GridContext, F=None, ucrit=None):
+    """Footprint of an object (holes filled) as a shapely geometry in true (lon, lat); ``None`` if there is none.
+
+    ``params.outline == "cell"``: outline at the cell edges. ``"isoline"``: the ``ucrit`` contour of ``F``, with the
+    object's cells (holes filled) held at or above ``ucrit`` and every other cell below it, so the contour bounds
+    this object only and lies where the wind crosses ``ucrit`` between an inside and an outside grid point. Beyond
+    the domain the field is set far below ``ucrit``, so at the domain edge the contour closes at the last point."""
+    filled = ndimage.binary_fill_holes(np.pad(mask_crop, 1))
+    if ctx.params.outline == "cell" or F is None:
+        field, level, fc = filled, 0.5, "low"
+    else:
+        nlat, nlon = F.shape
+        h, w = mask_crop.shape
+        G = np.full((h + 2, w + 2), ucrit - 1e3)  # crop with a one-cell border; outside the domain: far below U*
+        ra, rb = max(r0 - 1, 0), min(r0 + h + 1, nlat)
+        ca, cb = max(c0 - 1, 0), min(c0 + w + 1, nlon)
+        G[ra - r0 + 1:rb - r0 + 1, ca - c0 + 1:cb - c0 + 1] = F[ra:rb, ca:cb]
+        eps = 1e-6 * max(1.0, abs(ucrit))
+        field = np.where(filled, np.maximum(G, ucrit + eps), np.minimum(G, ucrit - eps))
+        level, fc = ucrit, "high"  # 'high': diagonal neighbours of the object stay joined, as in the 8-connected fill
     polys = []
-    for cnt in find_contours(ndimage.binary_fill_holes(np.pad(mask_crop, 1)), level=0.5):
+    for cnt in find_contours(field, level=level, fully_connected=fc):
         if len(cnt) < 4:
             continue
         lat = np.interp(cnt[:, 0] - 1 + r0, ctx._idx_lat, ctx._lat_ext)  # padded crop index -> full-grid index
         lon = np.interp(cnt[:, 1] - 1 + c0, ctx._idx_lon, ctx._lon_ext)
         pg = Polygon(np.column_stack([lon, lat]))
-        polys.append(pg if pg.is_valid else pg.buffer(0))
+        pg = pg if pg.is_valid else pg.buffer(0)
+        if not pg.is_empty:
+            polys.append(pg)
     return unary_union(polys) if polys else None
 
 
@@ -125,7 +144,7 @@ def _axis_chord(poly, mom, ctx: GridContext, axis: str):
 
 def _length(poly, mom, ctx: GridContext, geom=None) -> float:
     """Length along the moment-based major axis (the tilt) through the wind-weighted centre of mass, as described in
-    the paper, with the object outline (``poly``, see :func:`_outline`) at the cell edges and true grid coordinates.
+    the paper, with the object outline (``poly``, see :func:`_outline`) in true grid coordinates.
     If ``geom`` is a dict it is filled with the centroid, the outline polygons and the two end points (``ends``),
     all as (lat, lon)."""
     length, ends = _axis_chord(poly, mom, ctx, "major")
@@ -196,7 +215,7 @@ def detect_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
         rr, cc = np.nonzero(m)
         rows, cols = rr + r0, cc + c0
         mom = _moments(rows, cols, F, ctx)
-        poly = _outline(m, r0, c0, ctx)
+        poly = _outline(m, r0, c0, ctx, F, ucrit)
         length = _length(poly, mom, ctx)
         if not _length_ok(length, ctx):
             continue
@@ -274,7 +293,7 @@ def describe_day(F: np.ndarray, ctx: GridContext) -> List[dict]:
         obj = dict(mom, mask=full, vmax=vmax, ucrit=ucrit, zonal_extent_deg=zonal, zonal_ok=_zonal_ok(zonal, p),
                    axes=_axis_ends(mom))
         g = {}
-        poly = _outline(m, r0, c0, ctx)
+        poly = _outline(m, r0, c0, ctx, F, ucrit)
         length = _length(poly, mom, ctx, geom=g)
         obj["width_km"] = float(_width(poly, mom, ctx, geom=g))  # also sets g["width_ends"]
         obj.update(length_km=float(length), geometry=g, accepted=bool(_zonal_ok(zonal, p) and _length_ok(length, ctx)))

@@ -77,8 +77,8 @@ def draw_panel(ax, tr, u, geo, params, ucrit=8.0):
     for o in geo["objects"]:
         acc = o["accepted"]
         rejected |= not acc
-        ax.contour(lon, lat, o["mask"].astype(float), levels=[0.5], colors=INK, linewidths=1.8 if acc else 1.0,
-                   linestyles=["-" if acc else (0, (3, 2))], **tr)
+        for la, lo in o["geometry"].get("outline", []):  # the outline length and width are measured to
+            ax.plot(lo, la, color=INK, lw=1.8 if acc else 1.0, ls="-" if acc else (0, (3, 2)), **tr)
         if not acc:
             continue
         kept.append(o)

@@ -14,8 +14,8 @@ class EDJOParams:
     way of measuring an object, as described in the paper: tilt and axes come from the wind- and area-weighted
     second moments in (lon, lat) degrees, i.e. as seen on a latitude/longitude map, and the length is the
     great-circle distance (km) along that same major axis, through the wind-weighted centre of mass, between the two
-    points where it leaves the object's footprint (cell edges). The tilt and the line the length is measured along
-    are therefore the same axis. Only the thresholds below can be changed.
+    points where it leaves the object's outline. The tilt and the line the length is measured along are therefore
+    the same axis. Only the thresholds below and the outline can be changed.
 
     Parameters
     ----------
@@ -32,6 +32,12 @@ class EDJOParams:
         code): require ``L > L*`` and ``L_lambda > L*_lambda``. Only the zonal test matters in practice: L is a
         continuous distance, but L_lambda is a multiple of the grid spacing, so extents of exactly L*_lambda are
         common (on ERA5 at 2 degrees, DJF 1979/80-2019/20, 53 more objects on 51 of 3701 days).
+    outline : ``"isoline"`` or ``"cell"``
+        Outline that length, width (and so the L* test) are measured to, and that is drawn. ``"isoline"`` (default):
+        the U* contour of the wind field, interpolated between grid points, restricted to the object's own cells
+        (holes filled); where the object reaches the domain edge it closes at the last grid point. ``"cell"`` (paper):
+        the outline at the cell edges, halfway between grid points inside and outside the object. The moment
+        diagnostics (centre, tilt, strength, size) come from the grid points and do not depend on it.
     zonal_inclusive : bool, optional
         Deprecated alias of ``inclusive_thresholds``.
     """
@@ -40,6 +46,7 @@ class EDJOParams:
     min_length_km: Union[float, str] = 1661.0
     min_zonal_extent_deg: float = 20.0
     inclusive_thresholds: bool = True
+    outline: str = "isoline"
     zonal_inclusive: Optional[bool] = None
 
     def __post_init__(self):
@@ -50,6 +57,8 @@ class EDJOParams:
             object.__setattr__(self, "zonal_inclusive", None)
         if isinstance(self.ucrit, str) and self.ucrit != "daily_mean":
             raise ValueError("ucrit must be a number or 'daily_mean'")
+        if self.outline not in ("isoline", "cell"):
+            raise ValueError("outline must be 'isoline' or 'cell'")
         if isinstance(self.min_length_km, str) and self.min_length_km != "auto":
             raise ValueError("min_length_km must be a number or 'auto'")
 
